@@ -1,95 +1,137 @@
-# Target configuration and CLI — revision 2
+# Configuration and CLI — revision 2
 
-This is a configuration design, not the parser implemented by the current
-binary. For runnable old commands, use the
-[prototype reference](experiments/prototype-configuration.md). Target settings
-are grouped by responsibility; the arbitrary `screener` executable field is not
-carried forward.
+The root executable accepts this schema. Unknown or duplicate JSON keys,
+unsupported versions, relative source roots and missing quotas fail closed.
+Omitted settings inherit implementation defaults, except `version` is required.
+Every source stage flag defaults false. An absent LLM provider never selects a
+remote provider automatically.
 
-## Configuration groups
+## Local example
 
-| Group         | Contents                                                                               |
-| ------------- | -------------------------------------------------------------------------------------- |
-| sources       | Stable ID/scope, acquisition adapter, format decoder, stage enablement                 |
-| policy        | Collection exclusions, model source/category grants, admission rules                   |
-| normalization | Context/window limits, idle watermark, decoder versions                                |
-| screening     | Criterion, deterministic rules, model reference, queue/batch/worker budgets            |
-| llm           | Provider implementation, local/remote declaration, model/effort, credential reference  |
-| delivery      | Cortex executable/digest, destination binding, publication size and association method |
-| storage       | Private root, raw/body quota, indexed queue limits and retention policy                |
-| runner        | Per-stage work reservations, freshness fairness and retry limits                       |
+```json
+{
+  "version": 2,
+  "sources": [{
+    "id": "notes",
+    "kind": "markdown",
+    "root": "/absolute/path/to/synthetic-notes",
+    "collect": true,
+    "normalize": true,
+    "screen": true,
+    "deliver": true
+  }],
+  "policy": {
+    "exclude_paths": ["/absolute/path/to/synthetic-notes/private"],
+    "exclude_tools": ["Read"],
+    "exclude_text": ["EXPERIMENT-SECRET"]
+  },
+  "screening": {
+    "criterion": "Keep potentially useful project changes and supporting context.",
+    "default": "drop",
+    "rules": [{ "contains": "Use white", "decision": "keep" }]
+  },
+  "delivery": {
+    "cortex": "/absolute/path/to/akasha-cortex",
+    "instance_id": "synthetic-experiment-1",
+    "connect": "lexical"
+  },
+  "storage": { "quota_bytes": 268435456 }
+}
+```
 
-Secrets are provider/OS credential references, never observed data or recorded
-configuration bodies. A model profile cannot override source grants or
-exclusions. A policy snapshot has a digest and version. A running job freezes
-behavior-related settings; permission tightening is rechecked before committing
-its result.
+Source kinds are `claude`, `codex` (native `.jsonl`) and `markdown` (`.md`).
+`collect`, `normalize`, `screen` and `deliver` authorize separate stages.
+`deliver` covers Markdown export and Cortex ingestion. Source IDs are
+permanently bound to their adapter and canonical root. The destination instance
+ID is bound to the data root; a changed source/destination requires explicit
+reconciliation. Use a fresh private root for the new schema. Legacy stores are
+rejected.
 
-Initial operational defaults, pending measurement:
+Rules match optional `kind`, `actor` and case-sensitive `contains`, in order;
+all specified conditions must match. Actions are `keep`, `drop`, `model`. The
+default is `model`; it can also be `keep` or `drop`. Rule keeps retain the
+view's available context. Missing required dependencies defer rather than drop.
 
-| Setting                         | Initial value | Meaning                                                            |
-| ------------------------------- | ------------- | ------------------------------------------------------------------ |
-| acquisition files/pass          | 1000          | Bounded reads; traversal state is also bounded                     |
-| acquisition body bytes/pass     | 64 MiB        | Includes rejected inspected bytes; never implies complete coverage |
-| normalized view bytes           | 32 KiB        | Explicit span views or defer for overflow                          |
-| inference request bytes         | 64 KiB        | Entire prompt/schema/payload                                       |
-| documents/targets per inference | 8 / 64        | Pack whole fitted documents                                        |
-| inference workers               | 4             | Global local coordinator cap                                       |
-| inference output bytes          | 64 KiB        | Worst-case response must fit before dispatch                       |
-| inference deadline              | 120 seconds   | Stop the provider process group                                    |
-| inference calls/pass            | 100           | Failed/retried calls count                                         |
-| inference input bytes/pass      | 4 MiB         | Reserve before launching concurrent jobs                           |
-| attempts/job family             | 3             | Root and bisection descendants share the cap                       |
-| retry backoff cap               | 60 seconds    | State persists across runs                                         |
-| publication bytes               | 1 MiB         | Also enforce Cortex's actual 16 MiB encoded batch limit            |
-| idle watermark                  | 60 seconds    | Seal an open-context view; not proof of completeness               |
+## Codex Luna inference
 
-Also honor the provider context/output-token limits and reserve output usage
-before dispatch. Byte limits cannot promise a provider bill. Raw-store disk
-quota is required at setup and must leave enough reserve for prepared
-outbox/receipts; at its watermark, pause collection rather than delete pending
-evidence. No universal quota size is prescribed without workload measurement.
-Retain permitted evidence by default; no automatic expiry is introduced in this
-revision. Any explicit retention action must preserve or invalidate dependent
-assessments/publications visibly, never leave apparently resolvable dangling
-IDs.
+For model selection, replace `screening.default` with `model` and set:
 
-Stage flags default disabled until explicitly configured; planning and local
-inspection remain available. Local mode is the default declaration, not an
-automatic provider choice. An explicitly remote Codex CLI profile declares
-`model=gpt-6-luna` and `reasoning_effort=low` and needs grants for every
-category in the entire request. No remote fallback or per-item confirmation.
+```json
+{
+  "llm": {
+    "provider": "codex",
+    "mode": "remote",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "executable": "/absolute/path/to/codex"
+  }
+}
+```
 
-## Target CLI
+Also grant `remote_categories` on each source for every category in its request:
+`message`, `tool_call`, `tool_result`, or `document`. Prior document text and
+removal notices use the `document` category. These grants apply to context as
+well as targets. Rules require no remote grant. Exclusions override grants.
+Codex credentials stay in the CLI's existing credential mechanism.
 
-| Command   | Responsibility                                                         |
-| --------- | ---------------------------------------------------------------------- |
-| collect   | Fetch/admit raw source pages                                           |
-| normalize | Decode raw evidence and assemble contextual document views             |
-| screen    | Run Senses rules, owned model jobs and decision validation             |
-| export    | Materialize selected Markdown/manifests                                |
-| ingest    | Freeze fragment output, deliver and reconcile receipts                 |
-| run       | One bounded pass over all enabled stages                               |
-| plan      | No-inference counts/bytes, holds and model workload estimate           |
-| rescreen  | Explicit versioned reassessment of a selected scope                    |
-| read      | Policy-filtered raw/normalized/selected evidence and source resolution |
-| status    | Content-free stage/source backlog and failure state                    |
+The provider runs in an empty temporary directory, ignores user configuration,
+rules and project instructions, disables tools and rejects tool-use events. It
+receives normalized evidence, IDs and Senses-owned classification instructions.
+The executable remains trusted code. Senses does not silently fall back to
+another model or ask for approval during unattended execution.
 
-These commands accept explicit configuration and absolute data roots, JSON
-output and two-hyphen long flags. The exact flag grammar and machine-readable
-schemas must be implemented against the target contracts before release; the old
-binary does not accept this configuration. Do not infer a stage from another
-stage's permission. Reads never acknowledge work.
+## Budgets
 
-`plan` estimates requests from current normalization and packing; it does not
-promise exact inference time or charges. A later data/policy change invalidates
-the estimate. Policy-granted `run` is unattended; a host tool's separate
-approval mechanism must not be represented as part of the product's selection
-behavior.
+| Group         | Fields and defaults                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| normalization | `view_bytes=32768`, `idle_seconds=60` (reserved; views currently expose open/complete immediately)              |
+| screening     | `workers=4`, `documents=8`, `targets=64`, `request_bytes=65536`, `output_bytes=65536`                           |
+| screening     | `max_calls=100`, `max_run_input_bytes=4194304`, `attempts=3`, `timeout_seconds=120`                             |
+| runner        | `collect_files=1000`, `collect_bytes=67108864`, `normalize_records=1000`, `publications=100`, `scan_seconds=60` |
+| delivery      | `max_bytes=1048576`, `connect=lexical` (`none` and `defer` supported)                                           |
+| storage       | `quota_bytes` required, minimum 4 MiB                                                                           |
 
-## Version and migration
+Input reservations include serialized requests, known instructions/schema and 4
+KiB transport headroom. They are byte budgets, not token or price guarantees.
+Output fit is reserved conservatively from the target count before dispatch.
+Retries consume the same per-pass call/input allowances and persistent per-view
+attempt limit. Backoff is 1–60 seconds. Automatic batch bisection is not
+enabled.
 
-Revision 2 needs a distinct schema/config version and a new store or explicit
-migration. Unknown/duplicate keys and unsupported versions fail. Do not silently
-interpret prototype `screener`, `senses:` batches or prior completed assessments
-as new model profiles, publications or decisions.
+Body quota covers raw and derived JSON, frozen requests, assessments, cache and
+exported Markdown. SQLite metadata/index/WAL pages and filesystem allocation
+need additional disk space. At the collection watermark, preserve pending source
+data and pause rather than delete it. There is no automatic retention.
+
+## Commands
+
+All commands require `--config FILE`, use `--option value`, emit JSON on
+success, and return nonzero on failure. `AKASHA_DATA` must be absolute; its
+default is `~/.local/share/akasha`. Separate it from ordinary personal Cortex
+stores during experimentation.
+
+| Command                                                | Behavior                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `collect`                                              | One bounded raw-source traversal/read pass                                |
+| `normalize`                                            | Decode pending raw evidence and assemble contextual views                 |
+| `screen`                                               | Apply rules and run bounded owned inference jobs                          |
+| `rescreen`                                             | Reset completed/deferred/failed/held views for explicit reassessment      |
+| `export`                                               | Materialize immutable selected-original Markdown and provenance           |
+| `ingest`                                               | Freeze Cortex fragment output, mutate and reconcile receipts              |
+| `run`                                                  | Visit all stages once, reporting any failures after other stages progress |
+| `plan`                                                 | No-inference counts and conservative pending-job upper bound              |
+| `status`                                               | Content-free queue and result counts                                      |
+| `read --kind raw\|normalized --limit N --cursor TOKEN` | Policy-filtered bounded window; no acknowledgment                         |
+| `read --source ID`                                     | Resolve publication ID, Cortex `md:` key or `senses://evidence/ID`        |
+| `retry --publication ID`                               | Renew delivery attempt allowance without changing frozen operation        |
+
+Read limits are 1–1000. A cursor is store-bound and freezes its current upper
+sequence; its completed cursor starts the next window on the next call. Reads
+never consume pending work. `retry` cannot reset definitive held conflicts or
+reopen delivered operations. It preserves file, bytes, key, destination and
+binary binding; run `ingest` afterwards.
+
+A running command rechecks exclusions/stage grants before inference and commit.
+Changing behavior settings requires a restart. Policy tightening blocks future
+use and resolution; it does not retroactively erase already exported Cortex
+memory. That requires an explicit reconciliation operation.

@@ -1,6 +1,6 @@
 package app
 
-import "github.com/akasha-app/akasha-senses/internal/collection"
+import "github.com/akasha-app/akasha-senses/internal/legacy/collection"
 
 var readerFactories = map[string]ReaderFactory{}
 

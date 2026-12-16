@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/akasha-app/akasha-senses/internal/adapters"
-	"github.com/akasha-app/akasha-senses/internal/model"
+	"github.com/akasha-app/akasha-senses/internal/legacy/adapters"
+	"github.com/akasha-app/akasha-senses/internal/legacy/model"
 )
 
 type Source = model.Source

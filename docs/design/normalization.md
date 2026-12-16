@@ -4,6 +4,11 @@ Normalization includes common-format conversion and context assembly. Its output
 is data that the source-independent screening engine can judge. It does not rank
 importance or invent facts.
 
+This document also describes broader target behavior. The current implementation
+uses native turns and bounded same-object views; cross-file lineage, semantic
+revision diffs and idle timers are listed as limits in the
+[implementation ledger](../implementation-status.md).
+
 ## Representation
 
 | Record              | Content                                                                                                                                                 |
@@ -24,11 +29,12 @@ supported. Quotes remain quotes; tool reports remain reports. Text retains
 language and order. Every body span maps to permitted raw bytes. A new decoder
 version creates a new view, not a mutation of earlier evidence or assessments.
 
-Evidence identity derives from the acquisition occurrence/component and original
-byte range, independently of decoder/view IDs. Decoder changes can create new
-target views for reassessment; publication admission still checks canonical raw
-range coverage. Different span segmentation cannot bypass prior admission or an
-uncertain delivery reservation.
+Block identity includes the normalizer version, acquisition occurrence,
+component selector and decoded UTF-8 text range. A range locates text within
+that decoded component, not offsets into JSON escape syntax. Original native
+bytes remain in the raw record. Publication admission checks the canonical
+occurrence/component/range independently of the view ID, so different span
+segmentation cannot bypass prior admission or an uncertain reservation.
 
 ## Conversation documents
 

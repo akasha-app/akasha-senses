@@ -1,7 +1,9 @@
 # Architecture — revision 2
 
-Target design, unimplemented. The [specification](../spec.md) defines behavior;
-this document assigns ownership.
+Revision-2 architecture. The core path is implemented; consult
+[implementation limits](../implementation-status.md) for target behavior still
+outside runtime coverage. The [specification](../spec.md) defines behavior; this
+document assigns ownership.
 
 ## Ownership
 

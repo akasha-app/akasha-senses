@@ -5,6 +5,11 @@ Screening is Senses' core function. Its input is the
 LLM adapter implements inference. Senses owns everything that turns a backlog
 into persistent keep/drop/defer decisions.
 
+The implemented path uses per-view retry caps and known byte overhead plus
+transport headroom. Automatic bisection/shared-family retries and exact provider
+token accounting below remain target extensions; see the
+[implementation ledger](../implementation-status.md).
+
 ## Decision unit
 
 A document view contains ordered targets and context with immutable evidence

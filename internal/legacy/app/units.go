@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/akasha-app/akasha-senses/internal/adapters"
+	"github.com/akasha-app/akasha-senses/internal/legacy/adapters"
 )
 
 type modelPassage struct {

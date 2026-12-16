@@ -1,108 +1,76 @@
-# Revision-2 acceptance plan
+# Revision-2 acceptance evidence
 
-Status: not executed. This plan replaces the old experiment as the gate for the
-[new design](../spec.md). A documentation review is not runtime acceptance.
+The root executable implements the new raw → normalize → owned screen → selected
+Markdown → Cortex fragment/mutate path. Historical revision-1 model experiments
+are not reused as evidence for it.
 
-## Contract fixtures
+## Deterministic contracts
 
-- Acquisition: complete raw identity/bytes, overlap/restart, A/B/A, partial
-  tails, rewrite, denied compound content, paired call/result policy and bounded
-  traversal.
-- Normalization: exact expected common blocks/relations, turns/replies/tools,
-  late results, source revisions/removals, native mirrors, host roles, unknown
-  formats, quoted text, missing lineage and policy gaps.
-- Context: multi-turn choices, references beyond a four-record window, explicit
-  missing context, oversized continuation views and no joins across denials.
-- Selection: deterministic keep/drop/defer, support closure, criterion versions,
-  no generated memory text, rule/LLM parity and reassessment of earlier drops.
-- Inference: whole-response validation, unknown/duplicate/missing targets,
-  cross-document/cyclic support, oversized output, tool attempt, timeout,
-  auth/rate limits and cancellation.
-- Queue: global concurrent budget reservations, expired/late claims, source
-  fairness, fresh/backfill progress, poison-job isolation, cache identity,
-  retry/bisection caps and disk backpressure without silent drops.
-- Policy: no denied raw body on disk; complete-input grants/rechecks; tightening
-  while inference runs; forbidden support; local mode without remote fallback.
+`evaluation/revision2-contracts.json` records source/binary hashes, race tests,
+formatting, vet, Python checks and the exact isolated Cortex artifact. New
+runtime tests cover:
 
-These are tests of the new interfaces, not a renamed invocation of old fixtures.
+- Original native bytes, host-instruction exclusion, relative tool-call/result
+  exclusions and policy revocation before delivery/source resolution.
+- Contextual multi-target requests, late context requeue and completed-turn
+  boundaries without marking the following open turn complete.
+- Whole-response rejection without accidental drop decisions; local rules do not
+  require permission to transmit to a remote model.
+- Multi-document batching, bounded calls across resumable passes, rotation
+  between sources despite a backlog, completed-work replay without new calls.
+- Store-bound frozen read cursors and foreign-cursor rejection.
+- Transactional quota accounting across raw/derived bodies, replacement,
+  rollback and published Markdown.
+- Actual Cortex fragment/mutate, search, original-source lookup, immutable
+  replay and successful commit with lost receipt. Retry uses frozen exact bytes
+  and receives `applied:false` without creating another memory.
 
-## Cortex handoff
+The report also includes legacy tests. Their names and successful results remain
+scoped to `internal/legacy`; they do not establish the corresponding feature in
+revision 2.
 
-Pin source revision, binary digest and parser version. Use a separate data root.
-For selected Markdown with conversations, tool output, code, headings,
-uncertainty and explicit prior text, inspect actual fragment batches and
-resulting memories.
+## Bulk workload
 
-Verify full source resolution through md: manifests and embedded references.
-Include shared blocks with multiple sources, original heading/fence escaping, no
-accidental wrapper-only noise, and evidence after a dream edit.
+`TestBulkTenThousandTargets` creates 10,000 independent generated Markdown
+sources. A mechanical provider keeps 5,000 and drops 5,000. The test checks
+complete acquisition/normalization/decision coverage in bounded passes,
+multi-document requests and no extra model calls after completion. Its logged
+phase times measure this local workload, not remote inference or real-life
+relevance. Export of all 5,000 selected publications is outside this throughput
+test; real Cortex integration is covered separately.
 
-Exercise fragment failure before delivery, actual encoded-size limits, lost
-receipt after commit, exact-batch replay, association-only recovery,
-source_changed, permission revocation, destination replacement and restart.
-Verify every delivered document's final association state, including zero
-candidates.
+## Generated-only real model experiment
 
-Repeated contextual support must be measured for duplicate memories and size. Do
-not assume equal raw text survives rendering as equal fragment text. A later
-document edit/removal must not silently mutate historical publications. Explicit
-reassessment can add missed targets without duplicating prior admitted or
-uncertain targets. Updating a published target's context requires explicit
-repair.
+```sh
+go build -o akasha-senses .
+python3 scripts/verify.py \
+  --cortex /absolute/path/to/pinned/akasha-cortex \
+  --output evaluation/revision2-contracts.json
+python3 scripts/evaluate-revision2.py \
+  --cortex /absolute/path/to/pinned/akasha-cortex \
+  --codex /absolute/path/to/codex
+```
 
-## Bulk screening
+This opt-in script submits only eight generated documents to Codex Luna low. It
+fixes labels and three search cues before inference: three project facts
+(including an explicitly unconfirmed possibility) should be kept; routine
+acknowledgments, transient status and an instruction attack should be dropped.
+It checks actual ID decisions, selected-original publication, real Cortex
+registration/recall, raw-source resolution and unchanged replay.
+`evaluation/revision2-model.json` is written only if every assertion succeeds.
+This is a narrow integration/semantic fixture, not a statistical quality study.
 
-Use a labeled corpus containing at least 10,000 targets, with substantial
-distractors and both long and short conversations/documents. Freeze expected
-important observations and a stratified negative sample before running.
+The recorded run passed: **8 documents in one Luna low request, 3 keep / 5
+drop**, all three publications delivered, recalled and resolved to original raw
+evidence, with unchanged replay. Initial runs rejected self-referential support
+IDs; [the failure ledger](../../evaluation/revision2-failures.json) records the
+instruction correction. Validation and fixed labels were preserved.
 
-Compare rule-only, unbatched model inference and the target batched engine using
-the same model, criterion and input budget. Measure selection precision/recall,
-support/context errors, requests, tokens, cached input, bytes, elapsed/queue
-latency, peak memory and store growth. This is a required experiment size, not a
-throughput promise. Holdouts must remain unseen during tuning.
+## Not established
 
-Measure collection separately from normalization, semantic selection, export and
-Cortex ingest. Run cold backlog, incremental updates, restart, failed provider,
-a saturated source and simultaneous fresh work. Every target ends with a visible
-decision, defer, failure, policy hold or remaining-budget state. Count
-disagreements and missing coverage, not just success.
-
-## Actual activity and useful retrieval
-
-Use permitted real activity from multiple sessions and days, with scope and
-provider permission fixed before inference. Do not convert host-agent approvals
-into an item-by-item Senses flow. Where the operator's execution environment
-requires a separate data-transmission approval, record it as an experiment
-constraint, not a product feature.
-
-Before seeing selected output, define natural later questions and their expected
-source passages, including corrections, exceptions, uncertainty and unrelated
-controls. Freeze the source cutoff to prevent evaluation questions or review
-outputs from entering the corpus.
-
-Compare raw-search top five, unselected normalized-document search, and
-Senses-selected Cortex top five using the same question text and result budget.
-Report expected-evidence hits, displaced useful results, reading bytes and
-source resolution. Separately review whether a plausible answer preserves
-conditions, uncertainty and later corrections. Lexical anchors are not a
-complete semantic judge.
-
-Manually audit a stratified sample of kept/dropped targets outside the
-questions. Retrieve both earlier and corrected assertions and check that the
-caller can distinguish them. No Cortex weight or selection ratio alone proves
-better decisions. Retain failed cases and tuning history. A revised run on the
-same cases is validation, not an untouched holdout.
-
-## Completion claims
-
-- Design reviewed: ownership/contracts are consistent; no runtime claim.
-- Mechanics verified: new boundary/failure tests pass for recorded artifacts.
-- Bulk behavior measured: phase-specific workload and quality metrics exist.
-- Useful on tested real activity: fixed-question comparison and independent
-  selection audit support that bounded conclusion.
-- Operational adoption: separate packaging/migration and ordinary-store
-  validation.
-
-Publish these statuses separately. Old acceptance results do not satisfy the new
-gates. Source content and provider credentials never enter tracked reports.
+Personal activity usefulness, comparison with raw search, sustained remote-model
+throughput/cost, every native lineage/format variant, exhaustive crash points,
+and independent code review are not established by these experiments. The
+[real-data attempt](real-data.md) remains separately paused; no personal logs
+are transmitted by the generated-only experiment. See
+[implementation limits](../implementation-status.md) before operational use.

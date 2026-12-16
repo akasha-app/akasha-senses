@@ -2,139 +2,134 @@ package model
 
 import "encoding/json"
 
-type Checkpoint string
-
-type Source struct {
-	ID               string   `json:"id"`
-	Kind             string   `json:"kind"`
-	Root             string   `json:"root"`
-	Screen           bool     `json:"screen"`
-	Deliver          bool     `json:"deliver"`
-	RemoteCategories []string `json:"remote_categories,omitempty"`
-	Scope            string   `json:"scope,omitempty"`
-}
-type Config struct {
-	Sources          []Source `json:"sources"`
-	ExcludePaths     []string `json:"exclude_paths"`
-	ExcludeTools     []string `json:"exclude_tools"`
-	ExcludeText      []string `json:"exclude_text"`
-	Screener         []string `json:"screener"`
-	Mode             string   `json:"mode"`
-	AllowRemote      bool     `json:"allow_remote_synthetic"`
-	Criteria         string   `json:"criteria"`
-	Cortex           string   `json:"cortex"`
-	TimeoutSeconds   int      `json:"timeout_seconds"`
-	MaxItems         int      `json:"max_items"`
-	MaxInputBytes    int      `json:"max_input_bytes"`
-	MaxRunInputBytes int      `json:"max_run_input_bytes"`
-	ModelIdentity    string   `json:"model_identity"`
-	Connect          string   `json:"connect"`
-	CollectFiles     int      `json:"collect_files"`
-	CollectBytes     int      `json:"collect_bytes"`
-	MaxAttempts      int      `json:"max_attempts"`
-}
-type Observation struct {
+type Raw struct {
 	ID            string   `json:"id"`
 	Source        string   `json:"source"`
 	Object        string   `json:"object"`
-	Revision      int      `json:"revision"`
-	Kind          string   `json:"kind"`
-	Actor         string   `json:"actor"`
-	Text          string   `json:"text"`
+	Generation    int      `json:"generation"`
+	Position      int64    `json:"position"`
+	End           int64    `json:"end"`
+	Format        string   `json:"format"`
+	Data          []byte   `json:"data"`
 	Paths         []string `json:"paths"`
-	CallID        string   `json:"call_id,omitempty"`
-	Tool          string   `json:"tool,omitempty"`
-	GuardText     string   `json:"guard_text,omitempty"`
-	LocationKnown bool     `json:"location_known"`
-	NativeID      string   `json:"native_id,omitempty"`
-	ParentID      string   `json:"parent_id,omitempty"`
+	Observed      string   `json:"observed"`
 	SourceTime    string   `json:"source_time,omitempty"`
-	Origin        string   `json:"origin,omitempty"`
-	Position      string   `json:"position,omitempty"`
-	Inherited     bool     `json:"inherited,omitempty"`
-	Time          string   `json:"observed_at"`
+	Removed       bool     `json:"removed,omitempty"`
+	Document      bool     `json:"document"`
+	Boundary      int64    `json:"boundary"`
+	Tools         []string `json:"tools,omitempty"`
+	Guard         string   `json:"guard,omitempty"`
+	LocationKnown bool     `json:"location_known"`
 }
-type ObjectState struct {
-	Path       string   `json:"path,omitempty"`
-	Digest     string   `json:"digest"`
-	Revision   int      `json:"revision"`
-	Denied     bool     `json:"denied"`
-	LineHashes []string `json:"line_hashes,omitempty"`
+
+type Block struct {
+	Version    string   `json:"normalizer_version"`
+	ID         string   `json:"id"`
+	RawID      string   `json:"raw_id"`
+	Source     string   `json:"source"`
+	Object     string   `json:"object"`
+	Generation int      `json:"generation"`
+	Boundary   int64    `json:"boundary"`
+	Selector   string   `json:"selector"`
+	Ordinal    int      `json:"ordinal"`
+	Start      int      `json:"start"`
+	End        int      `json:"end"`
+	Kind       string   `json:"kind"`
+	Actor      string   `json:"actor"`
+	Text       string   `json:"text"`
+	CallID     string   `json:"call_id,omitempty"`
+	ParentID   string   `json:"parent_id,omitempty"`
+	NativeID   string   `json:"native_id,omitempty"`
+	Tool       string   `json:"tool,omitempty"`
+	SourceTime string   `json:"source_time,omitempty"`
+	Observed   string   `json:"observed"`
+	Required   []string `json:"required,omitempty"`
+	Missing    bool     `json:"missing,omitempty"`
+}
+
+type Document struct {
+	ID           string   `json:"id"`
+	Source       string   `json:"source"`
+	Object       string   `json:"object"`
+	Targets      []string `json:"targets"`
+	Context      []string `json:"context"`
+	Prior        []string `json:"prior,omitempty"`
+	Completeness string   `json:"completeness"`
+	InputDigest  string   `json:"input_digest"`
+}
+
+type InputBlock struct {
+	ID         string   `json:"id"`
+	Role       string   `json:"role"`
+	Kind       string   `json:"kind"`
+	Actor      string   `json:"actor"`
+	Text       string   `json:"text"`
+	SourceTime string   `json:"source_time,omitempty"`
+	Observed   string   `json:"observed,omitempty"`
+	Tool       string   `json:"tool,omitempty"`
+	CallID     string   `json:"call_id,omitempty"`
+	ParentID   string   `json:"parent_id,omitempty"`
+	Required   []string `json:"required,omitempty"`
+	Missing    bool     `json:"missing,omitempty"`
+}
+type InputDocument struct {
+	Completeness string       `json:"completeness"`
+	ID           string       `json:"id"`
+	Targets      []string     `json:"targets"`
+	Blocks       []InputBlock `json:"blocks"`
+}
+type Request struct {
+	Version      int             `json:"version"`
+	Instructions string          `json:"instructions"`
+	Criterion    string          `json:"criterion"`
+	Documents    []InputDocument `json:"documents"`
+}
+type Decision struct {
+	Target   string   `json:"target"`
+	Decision string   `json:"decision"`
+	Support  []string `json:"support"`
+	Reason   string   `json:"reason"`
+}
+type DocumentResult struct {
+	ID        string     `json:"id"`
+	Decisions []Decision `json:"decisions"`
+}
+type Response struct {
+	Version   int              `json:"version"`
+	Documents []DocumentResult `json:"documents"`
 }
 type Assessment struct {
-	Observation    string          `json:"observation"`
-	Request        json.RawMessage `json:"request"`
-	Response       json.RawMessage `json:"response"`
+	Method         string          `json:"method"`
+	RequestID      string          `json:"request_id"`
+	Provider       string          `json:"provider"`
+	Model          string          `json:"model"`
+	Effort         string          `json:"reasoning_effort"`
+	AcceptedPolicy string          `json:"accepted_policy"`
 	ID             string          `json:"id"`
-	Unit           string          `json:"unit"`
-	Inputs         []Passage       `json:"inputs"`
-	CriteriaDigest string          `json:"criteria_digest"`
-	CommandDigest  string          `json:"command_digest"`
-	ModelIdentity  string          `json:"model_identity"`
-	Mode           string          `json:"mode"`
-	AdapterVersion string          `json:"adapter_version"`
+	Document       string          `json:"document"`
+	Policy         string          `json:"policy"`
+	Request        Request         `json:"-"`
+	Result         DocumentResult  `json:"result"`
+	Usage          json.RawMessage `json:"usage,omitempty"`
 }
-type Selection struct {
-	ID          string          `json:"id"`
-	Observation string          `json:"observation"`
-	Summary     string          `json:"summary"`
-	Citations   []string        `json:"citations"`
-	Batch       json.RawMessage `json:"batch,omitempty"`
-	Destination string          `json:"destination,omitempty"`
-	Receipt     json.RawMessage `json:"receipt,omitempty"`
-	Assessment  string          `json:"assessment"`
-	Unit        string          `json:"unit"`
-	Connect     string          `json:"connect,omitempty"`
-	Association json.RawMessage `json:"association,omitempty"`
-	Held        string          `json:"held,omitempty"`
-	Attempts    int             `json:"attempts,omitempty"`
-	RetryAt     int64           `json:"retry_at,omitempty"`
-}
-type Gap struct {
-	Source string `json:"source"`
-	Reason string `json:"reason"`
-}
-type State struct {
-	Version           int                    `json:"version"`
-	Sources           map[string]string      `json:"sources"`
-	Objects           map[string]ObjectState `json:"objects"`
-	Observations      []Observation          `json:"observations"`
-	Assessments       map[string]Assessment  `json:"assessments"`
-	Selections        []Selection            `json:"selections"`
-	Gaps              []Gap                  `json:"gaps"`
-	Units             []Unit                 `json:"units"`
-	UnitObservations  map[string]bool        `json:"unit_observations"`
-	StoreID           string                 `json:"store_id"`
-	CursorKey         string                 `json:"cursor_key"`
-	Omissions         map[string]int         `json:"omissions"`
-	ScanCursor        map[string]string      `json:"scan_cursor"`
-	SourceOffset      int                    `json:"source_offset"`
-	ScreenOffset      int                    `json:"screen_offset"`
-	ScreenFresh       bool                   `json:"screen_fresh"`
-	CollectionLimited map[string]bool        `json:"collection_limited"`
-	AdapterCheckpoint map[string]Checkpoint  `json:"adapter_checkpoint"`
-}
-type Passage struct {
-	ID          string `json:"id"`
-	Observation string `json:"observation"`
-	Start       int    `json:"start"`
-	End         int    `json:"end"`
-	Role        string `json:"role"`
-	Kind        string `json:"kind"`
-	Actor       string `json:"actor"`
-	Text        string `json:"text"`
-	Part        int    `json:"part,omitempty"`
-	Parts       int    `json:"parts,omitempty"`
-}
-type Unit struct {
-	ID             string    `json:"id"`
-	Observation    string    `json:"observation"`
-	Targets        []Passage `json:"targets"`
-	Context        []Passage `json:"context"`
-	Active         string    `json:"active,omitempty"`
-	Attempts       int       `json:"attempts,omitempty"`
-	RetryAt        int64     `json:"retry_at,omitempty"`
-	Failure        string    `json:"failure,omitempty"`
-	Fingerprint    string    `json:"fingerprint,omitempty"`
-	ContextOmitted int       `json:"context_omitted"`
+type Publication struct {
+	ID           string          `json:"id"`
+	Path         string          `json:"path"`
+	Digest       string          `json:"digest"`
+	Source       string          `json:"source"`
+	Targets      []string        `json:"targets"`
+	Support      []string        `json:"support"`
+	Dependencies []string        `json:"dependencies"`
+	Assessments  []string        `json:"assessments"`
+	Prior        []string        `json:"prior,omitempty"`
+	Destination  string          `json:"destination"`
+	BinaryDigest string          `json:"binary_digest"`
+	Connect      string          `json:"connect"`
+	Batch        []byte          `json:"batch,omitempty"`
+	Key          string          `json:"key,omitempty"`
+	Receipt      json.RawMessage `json:"receipt,omitempty"`
+	Association  json.RawMessage `json:"association,omitempty"`
+	State        string          `json:"state"`
+	Attempts     int             `json:"attempts"`
+	Failure      string          `json:"failure,omitempty"`
 }

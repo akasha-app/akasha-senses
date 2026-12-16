@@ -11,7 +11,7 @@ import (
 func TestRelativeNestedToolPathDeniesCallAndResult(t *testing.T) {
 	a, p := fixture(t)
 	a.Config.Sources[0].Kind = "claude"
-	data, _ := os.ReadFile("../../testdata/claude.jsonl")
+	data, _ := os.ReadFile("../../../testdata/claude.jsonl")
 	data = []byte(strings.ReplaceAll(string(data), "/synthetic/project", p))
 	a.Config.ExcludePaths = []string{filepath.Join(p, "plan.md")}
 	os.WriteFile(filepath.Join(p, "session.jsonl"), data, 0600)

@@ -113,7 +113,7 @@ func TestAllAdaptersReachRealCortex(t *testing.T) {
 		if kind == "markdown" {
 			os.WriteFile(filepath.Join(dir, "note.md"), []byte("Commitment: MINT-EXPERIMENT launches Thursday"), 0600)
 		} else {
-			data, err := os.ReadFile("../../testdata/" + kind + ".jsonl")
+			data, err := os.ReadFile("../../../testdata/" + kind + ".jsonl")
 			if err != nil {
 				t.Fatal(err)
 			}

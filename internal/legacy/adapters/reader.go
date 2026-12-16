@@ -3,7 +3,7 @@ package adapters
 import (
 	"context"
 
-	"github.com/akasha-app/akasha-senses/internal/model"
+	"github.com/akasha-app/akasha-senses/internal/legacy/model"
 )
 
 type Budget struct {

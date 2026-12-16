@@ -19,11 +19,14 @@ policy, exact Markdown digest and destination binding. Source bodies use stable
 evidence headings and `senses://evidence/ID` references. Unique publication
 metadata stays in the manifest so it does not alter repeated evidence headings.
 
-Prepare the Markdown and manifest atomically. Neither may change once its
-fragment invocation starts. This path is a durable part of Cortex identity: do
-not use a temporary file, symlink, moved data root, or stdin. Cortex hashes
-canonical file paths for file keys; edited stdin is a new document. The manifest
-maps the eventual `md:` key back to the publication.
+Write the immutable Markdown, then atomically reserve its target spans and
+commit its authoritative manifest in SQLite. The sidecar is a readable copy;
+after a crash it may be absent even though the database manifest exists.
+Uncommitted orphan files are never ingested. Neither the Markdown nor its
+recorded provenance may change once fragment starts. This path is a durable part
+of Cortex identity: do not use a temporary file, symlink, moved data root, or
+stdin. Cortex hashes canonical file paths for file keys; edited stdin is a new
+document. The manifest maps the eventual `md:` key back to the publication.
 
 ## Fragment, freeze, then mutate
 
@@ -37,7 +40,9 @@ maps the eventual `md:` key back to the publication.
    digest and association policy before the first mutate invocation.
 4. Invoke `akasha-cortex mutate --connect lexical` with that batch and EOF.
    Require successful exit, matching keyed receipt, and the final association
-   report with no pending work. Candidate-free success is valid.
+   report with no pending work and a version at least as new as the receipt.
+   `processed` is optional on an already-completed replay. Candidate-free
+   success is valid.
 5. Commit receipt and association state separately so an accepted batch with
    unfinished associations does not appear unregistered.
 

@@ -1,14 +1,37 @@
 # Real development-log evaluation
 
-> Paused during the revision-2 redesign. The local baseline below is historical
-> preparation, not evidence for the [new architecture](../design/architecture.md).
+> The revision-1 local baseline below is historical preparation. The new local
+> capture is described separately for the [new architecture](../design/architecture.md).
 > No remote real-data inference was performed in this attempt.
 
 Status: local preparation and raw-search baseline complete. Remote screening and
 Cortex comparison are pending explicit approval to transmit the concrete payload.
 No real observations have been sent to the model by this experiment.
 
-## Scope fixed before screening
+## Revision-2 local preparation
+
+The final new binary has locally collected/normalized the same fixed development
+snapshots into a fresh private store: **1,811 raw records including metadata,
+82 contextual views and 101 screening targets**. An independent SQLite backup
+and a local inference stub captured **12 requests / 161,262 bytes**. No external
+model ran; the stub's defer assessments are confined to the capture store and
+will not be reused for real selection.
+
+The proposed destination is Codex CLI remote inference, `gpt-6-luna` / `low`.
+The exact private payload is
+`.experiment/revision2-real-20261216/capture/requests.jsonl`; its digest and
+source/binary binding are in the content-free
+[preparation report](../../evaluation/real-data/revision2-preparation.json).
+Host instructions and tool bodies are excluded. Metadata and intentional
+omissions are not a claim of complete native-format coverage.
+
+External screening remains blocked on explicit permission to transmit this
+concrete real-log payload, following the earlier automatic approval rejection.
+The product's unattended pipeline has no per-item approval step. After approval,
+screen the prepared actual store, export selected originals, ingest into its
+isolated Cortex destination and evaluate the unchanged questions.
+
+## Historical baseline scope fixed before screening
 
 Two native Codex sessions from actual Senses and Cortex development are snapshotted
 at a fixed cutoff, `2026-12-16T05:05:00Z`, before the request for this experiment.
@@ -62,8 +85,8 @@ complete native-format coverage or infer that an unrecognized item is harmless.
 
 ## Remaining comparison
 
-After approval, use the current Codex Luna low reference screener with the same
-criteria as the existing synthetic evaluation. Deliver selected summaries into
+After approval, use the new owned Codex Luna low screening path. Deliver selected
+original Markdown through fragment/mutate into
 the isolated Cortex store. For each unchanged question, compare:
 
 - Presence of the expected evidence among selections and Cortex's top five.
@@ -73,7 +96,7 @@ the isolated Cortex store. For each unchanged question, compare:
 - Screening duration and token counts, and unchanged results after replay.
 
 Do not equate citation overlap or keyword checks with complete semantic accuracy.
-A useful-memory claim requires inspecting the actual summaries and the earlier
+A useful-memory claim requires inspecting selected originals and the earlier
 and corrected assertions together. Ten targeted retrospective questions cannot
 establish general selection precision, operational cost, or daily usefulness.
 
@@ -82,7 +105,7 @@ review because potentially confidential real log contents and the external model
 destination lacked explicit approval. The model was not started. Local work
 continued; the user was shown the concrete input scope and asked to approve it.
 
-## Reproduce
+## Reproducing the historical preparation
 
 Run `evaluation/real-data/evaluate.py prepare --work PRIVATE_DIRECTORY`, followed
 by `offline` with the same arguments, in a visible Adroit terminal. `prepare`

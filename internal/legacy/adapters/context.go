@@ -1,6 +1,6 @@
 package adapters
 
-import "github.com/akasha-app/akasha-senses/internal/model"
+import "github.com/akasha-app/akasha-senses/internal/legacy/model"
 
 // Context exposes the existing prototype's admission hooks, not storage ownership.
 // Revision 2 will replace observation decoding with the raw-data boundary.

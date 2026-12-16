@@ -1,77 +1,79 @@
 # Implementation status and migration
 
-The repository currently contains a revision-1 experiment and a revision-2
-target design. The design is not implemented. Existing acceptance does not
-validate it.
+The root executable now runs the revision-2 pipeline. The previous runtime is
+isolated under `internal/legacy` and `cmd/senses-prototype`. Its historical
+results are preserved and are not evidence for this implementation.
 
-The existing prototype has been physically organized under `internal/` with a
-thin root entry point and source-specific adapter files. This preserves its
-revision-1 runtime/store/selection behavior; it does not implement the new raw
-normalization boundary or owned bulk screening. See the
-[package guide](packages.md).
+| Area          | Implemented behavior                                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collection    | Raw native bytes, immutable occurrence/revision identity, bounded persisted traversal and checkpoints                                                 |
+| Normalization | Separate decoder registry, recorded roles/times, tool dependencies, native turn boundaries, bounded same-object context and late-context reassessment |
+| Screening     | Internal rules, indexed fair queue, old/fresh lanes, batching, workers, global input/call limits, leases, validation, cache and persistent retries    |
+| LLM           | Inference-only Codex Luna low adapter; ID-based decisions and supporting IDs, no generated summary                                                    |
+| Store         | Separate version-2 config/SQLite schema, indexed stage state, per-stage locks, transactional body accounting                                          |
+| Ingestion     | Immutable selected original Markdown → actual Cortex fragment → frozen exact mutate bytes                                                             |
+| Recovery      | Destination/binary binding, uncertain outcome replay, optional processed count, separate receipt/association completion, explicit retry allowance     |
+| Provenance    | md: publication resolution and embedded evidence IDs → original permitted raw bytes                                                                   |
+| CLI           | Independent stages, bounded run, no-inference plan, read cursor, status and publication retry                                                         |
 
-| Area          | Existing prototype                                          | Revision-2 target                                                        |
-| ------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Collection    | Decoder produces observations directly                      | Collector admits raw records through acquisition adapters                |
-| Normalization | Embedded parsing and small context windows                  | Separate versioned contextual-document normalizer                        |
-| Context       | One target plus globally preceding observations             | Source/thread/turn/tool-aware bounded documents                          |
-| Screening     | External selection/summary command, mostly per target       | Senses-owned bulk engine with rules and ID-based inference               |
-| LLM adapter   | Codex wrapper returns summaries                             | Narrow inference-only adapter; no selection persistence                  |
-| Store         | One JSON state document in SQLite                           | Indexed rows, queues, leases, bounded body access                        |
-| Ingestion     | Direct immutable keyed add per summary                      | Immutable selected Markdown → Cortex fragment → frozen mutate batch      |
-| Provenance    | senses: selection reference                                 | md: publication manifest plus embedded evidence references               |
-| CLI           | collect/screen/rescreen/deliver/run/read/inbox/status/retry | Explicit raw/normalize/screen/export/ingest stages and no-inference plan |
-| Evidence      | Bounded synthetic model cases, local collection scale       | New mechanics, actual bulk selection and real-data utility tests         |
+## Evidence
 
-## Evidence ledger
+See [revision-2 acceptance](experiments/redesign-acceptance.md) and the
+generated reports in `evaluation/revision2-*.json`. Reports bind source and
+binary hashes; check those before treating an old report as current.
 
-The old [acceptance report](experiments/acceptance.md) remains historical. Its
-19 synthetic conversation cases and 1000-document collection experiment cannot
-establish revision-2 bulk-screening throughput or real-life usefulness. The
-[real-data attempt](experiments/real-data.md) completed local preparation and
-raw-search comparison, not remote selection or Cortex comparison. Its external
-model invocation was rejected by the host approval system before execution.
-Those operations are paused while the design is replaced.
+The Cortex binary used by these runtime tests is the isolated build of
+`e6ddbfce29227184991340df66ddb0ba4476e871`, SHA-256
+`90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7`. The
+interface design also consulted main documentation at
+`2b55b212b55d49e3fd687e9058bea6661c6cd932`; that newer commit is not the tested
+binary. The selected Markdown renderer does not require YAML front matter.
 
-The Cortex interface used for this design was read from the local main checkout
-at `2b55b212b55d49e3fd687e9058bea6661c6cd932`. This is documentation/contract
-inspection, not a new runtime compatibility test. The old isolated test binary
-is `e6ddbfce...`; its results are not evidence for a new parser or handoff.
+The 10,000-target test uses a mechanical classifier. It establishes bounded
+passes, batching, complete decision coverage and no extra calls after restart;
+it does not measure Luna's semantic accuracy or real-data utility. The optional
+`scripts/evaluate-revision2.py` uses generated-only facts with labels and search
+questions fixed before inference. Its result must be reported separately from
+throughput and from personal-data utility.
 
-## Implementation sequence
+The [real-data attempt](experiments/real-data.md) remains incomplete. Personal
+logs were not submitted to the new model path. Host approval rejected the
+previous real-log transmission; it was not bypassed. Independent external
+code/design review is also not claimed. Local author checks are separate from
+independent review.
 
-1. Establish the data contracts and fixtures: raw admission, role preservation,
-   contextual documents and stable span identity.
-2. Implement indexed storage/checkpoints and independent collector/normalizer.
-3. Implement the owned rule engine, scheduler, request packer and inference-only
-   Codex Luna adapter, testing them without remote calls first.
-4. Implement deterministic selected-Markdown export, stable publication
-   manifests and real Cortex fragment/mutate recovery in an isolated
-   destination.
-5. Run the [new acceptance plan](experiments/redesign-acceptance.md), including
-   permitted real activity with questions fixed before seeing model results.
+## Explicit implementation limits
 
-Each implementation intent gets its own described jj change and substantive
-tests before code. Reuse native parsing helpers only after testing the new
-boundary. Do not preserve the old external screener protocol as the product API.
+- The supported acquisition adapters are local files. Remote/paginated service
+  connectors are not implemented.
+- A native file must be stable UTF-8 and at most 16 MiB. Larger session files
+  are reported as gaps; streaming arbitrarily large files is not implemented.
+- Context is bounded within a source object, generation and policy boundary.
+  Parent/call IDs are retained, but full cross-file fork/mirror reconciliation
+  and arbitrary child-session lineage are not implemented.
+- Native completed turns are separated. Open views are exposed immediately; the
+  idle watermark is reserved rather than an implemented timer.
+- Document context is original revision text and bounded previous-revision
+  material, not a semantic diff or a separate Markdown heading AST.
+- Retries use per-view persisted attempt limits. Automatic batch bisection and
+  its shared-family budgeting are not implemented; invalid responses commit no
+  model decisions and other jobs continue.
+- Byte reservations include known prompt/schema overhead and transport headroom.
+  They are not exact token metering, provider pricing or universal
+  context-window certification.
+- Body quota includes JSON and published Markdown, not SQLite indexes, journals
+  or total filesystem allocation. Configure additional disk headroom.
+- No automatic retention, legacy migration, binary upgrade reconciliation or
+  retraction of previously delivered Cortex memories is implemented.
+
+These limits are not hidden behind historical successful experiments. The
+responsibility boundaries and vertical revision-2 path are implemented; broader
+operational/quality acceptance still requires the relevant evidence.
 
 ## Migration
 
-Keep revision-1 stores readable through the old version. Start revision 2 in a
-fresh private store/destination for validation. An eventual migration may import
-permitted immutable source evidence through an explicit, tested adapter; it must
-not relabel old summaries as raw evidence or old assessments as revision-2
-decisions.
-
-Never import the same activity into a user's existing Cortex store
-automatically. Old `senses:` direct-add receipts and new `md:` publication
-identity are not cross-protocol deduplication. Any adoption plan needs an
-inventory and explicit reconciliation strategy before ordinary-store use.
-
-## Unresolved questions requiring evidence
-
-Target defaults are chosen starting points. Batch size, context completeness,
-selection policy quality, quota sizing and provider cost remain empirical. The
-exact CLI schemas/flags are implementation work; component ownership and data
-invariants are decided here. These uncertainties do not authorize claiming the
-new pipeline implemented or validated.
+Start revision 2 in a fresh private data root and destination. A revision-1
+`state.sqlite3` root is rejected. Do not relabel old summaries as raw evidence
+or old assessments as revision-2 decisions. Old `senses:` direct-add and new
+`md:` publication keys do not provide cross-protocol deduplication. Ordinary
+personal Cortex adoption requires an explicit inventory and reconciliation.

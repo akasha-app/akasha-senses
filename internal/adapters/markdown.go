@@ -1,49 +1,29 @@
 package adapters
 
-import "strings"
+import (
+	"github.com/akasha-app/akasha-senses/internal/identity"
+	"github.com/akasha-app/akasha-senses/internal/model"
+)
 
-type markdownAdapter struct{}
+type markdown struct{}
 
-func (markdownAdapter) Extension() string { return ".md" }
-func (markdownAdapter) Traits() Traits    { return Traits{Document: true} }
-func (markdownAdapter) Process(a *Context, s Source, object, path string, b []byte) {
-	a.markdown(s, object, path, b)
-}
-func (markdownAdapter) Complete(a *Context, s Source, visited map[string]bool) {
+func (markdown) Format() string   { return "markdown" }
+func (markdown) IsDocument() bool { return true }
 
-	for object, state := range a.State.Objects {
-		if strings.HasPrefix(object, s.ID+":") && !visited[object] && state.Digest != "removed" {
-			path := state.Path
-			if path == "" {
-				continue
-			}
-			if a.pathDenied(path) {
-				continue
-			}
-			state.Revision++
-			state.Digest = "removed"
-			a.State.Objects[object] = state
-			a.appendObservation(Observation{Source: s.ID, Object: object, Revision: state.Revision, Kind: "removed", Actor: "unknown", Paths: []string{path}})
-		}
+func (markdown) Extension() string { return ".md" }
+func (markdown) Read(source, object, path string, after Checkpoint, limit int) (Page, error) {
+	data, err := stableRead(path)
+	if err != nil {
+		return Page{}, err
 	}
-}
-
-func (a *Context) markdown(s Source, object, path string, b []byte) {
-	state := a.State.Objects[object]
-	hash := digest(b)
-	if state.Digest == hash {
-		return
+	page := Page{Checkpoint: after, Bytes: len(data)}
+	hash := identity.Hash(data)
+	if after.Prefix == hash && !after.Removed {
+		return page, nil
 	}
-	state.Revision++
-	state.Digest = hash
-	o := Observation{Source: s.ID, Object: object, Revision: state.Revision, Kind: "document", Actor: "unknown", Text: string(b), Paths: []string{path}}
-	if !a.eligible(o) {
-		state.Denied = true
-		a.State.Objects[object] = state
-		return
-	}
-	a.State.Objects[object] = state
-	state.Path = path
-	a.State.Objects[object] = state
-	a.appendObservation(o)
+	page.Checkpoint = Checkpoint{Generation: after.Generation + 1, Offset: int64(len(data)), Prefix: hash}
+	raw := model.Raw{Source: source, Object: object, Generation: page.Checkpoint.Generation, Data: data, Format: "markdown", Document: true, End: int64(len(data))}
+	raw.ID = identity.Of([]any{source, object, raw.Generation})
+	page.Records = []model.Raw{raw}
+	return page, nil
 }

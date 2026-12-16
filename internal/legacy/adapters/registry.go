@@ -1,6 +1,6 @@
 package adapters
 
-import "github.com/akasha-app/akasha-senses/internal/model"
+import "github.com/akasha-app/akasha-senses/internal/legacy/model"
 
 // FileAdapter decodes one source format; collection owns scans and checkpoints.
 type FileAdapter interface {

@@ -1,62 +1,54 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
+
+	"github.com/akasha-app/akasha-senses/internal/config"
+	"github.com/akasha-app/akasha-senses/internal/runner"
 )
 
 func Run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: akasha-senses <collect|screen|rescreen|deliver|retry|run|read|inbox|status> --config FILE")
+		return errors.New("usage: akasha-senses <collect|normalize|screen|rescreen|export|ingest|run|plan|status|read> --config FILE")
 	}
 	command := args[0]
-	if !map[string]bool{"collect": true, "screen": true, "rescreen": true, "deliver": true, "retry": true, "run": true, "read": true, "inbox": true, "status": true}[command] {
+	allowed := map[string]bool{"retry": true, "collect": true, "normalize": true, "screen": true, "rescreen": true, "export": true, "ingest": true, "run": true, "plan": true, "status": true, "read": true}
+	if !allowed[command] {
 		return errors.New("unknown command")
 	}
-	var configPath, source, cursor, selection string
-	limit := 100
-	seen := map[string]bool{}
+	options := map[string]string{}
 	for i := 1; i < len(args); i += 2 {
 		if i+1 >= len(args) || !strings.HasPrefix(args[i], "--") {
 			return errors.New("expected --option value")
 		}
-		switch args[i] {
-		case "--config":
-			configPath = args[i+1]
-		case "--source":
-			source = args[i+1]
-		case "--cursor":
-			cursor = args[i+1]
-		case "--selection":
-			selection = args[i+1]
-		case "--limit":
-			var err error
-			limit, err = strconv.Atoi(args[i+1])
-			if err != nil {
-				return errors.New("invalid limit")
-			}
-		default:
-			return errors.New("unknown option")
-		}
-		if seen[args[i]] {
+		if _, ok := options[args[i]]; ok {
 			return errors.New("duplicate option")
 		}
-		seen[args[i]] = true
+		if args[i] != "--publication" && args[i] != "--config" && args[i] != "--source" && args[i] != "--limit" && args[i] != "--cursor" && args[i] != "--kind" {
+			return errors.New("unknown option")
+		}
+		options[args[i]] = args[i+1]
 	}
-	if configPath == "" {
+	if options["--config"] == "" {
 		return errors.New("--config is required")
 	}
-	b, err := os.ReadFile(configPath)
-	if err != nil {
-		return errors.New("cannot read configuration")
+	if command == "retry" && options["--publication"] == "" || command != "retry" && options["--publication"] != "" {
+		return errors.New("--publication is required only for retry")
 	}
-	var c Config
-	if err = strictJSON(b, &c); err != nil {
-		return errors.New("invalid configuration")
+	if command != "read" && (options["--source"] != "" || options["--limit"] != "" || options["--cursor"] != "" || options["--kind"] != "") {
+		return errors.New("read option on another command")
+	}
+	c, err := config.Load(options["--config"])
+	if err != nil {
+		return err
 	}
 	root, ok := os.LookupEnv("AKASHA_DATA")
 	if !ok {
@@ -66,86 +58,77 @@ func Run(args []string) error {
 		}
 		root = filepath.Join(home, ".local", "share", "akasha")
 	}
-	oldMask := syscallUmask()
-	defer restoreUmask(oldMask)
-	if source != "" && (cursor != "" || seen["--limit"]) {
-		return errors.New("source lookup cannot page")
+	r, err := runner.Open(root, c, nil)
+	if err != nil {
+		return err
 	}
-	if command != "read" && (seen["--cursor"] || seen["--limit"] || seen["--source"]) {
-		return errors.New("read option used on another command")
-	}
-	if (command == "retry") != (selection != "") {
-		return errors.New("retry requires --selection; other commands reject it")
-	}
-	var a *App
-	if command == "read" || command == "status" || command == "inbox" {
-		a, err = OpenReader(root, c)
-	} else {
-		a, err = Open(root, c)
+	defer r.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	emit := func(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
+	switch command {
+	case "retry":
+		err = r.Retry(options["--publication"])
+	case "status":
+		value, err := r.Status()
+		if err != nil {
+			return err
+		}
+		return emit(value)
+	case "plan":
+		value, err := r.Plan()
+		if err != nil {
+			return err
+		}
+		return emit(value)
+	case "read":
+		if options["--source"] != "" {
+			if options["--limit"] != "" || options["--cursor"] != "" || options["--kind"] != "" {
+				return errors.New("source lookup cannot page")
+			}
+			value, err := r.Resolve(options["--source"])
+			if err != nil {
+				return err
+			}
+			return emit(value)
+		}
+		limit := 100
+		if options["--limit"] != "" {
+			limit, err = strconv.Atoi(options["--limit"])
+			if err != nil {
+				return errors.New("invalid limit")
+			}
+		}
+		kind := options["--kind"]
+		if kind == "" {
+			kind = "normalized"
+		}
+		value, err := r.ReadPage(kind, options["--cursor"], limit)
+		if err != nil {
+			return err
+		}
+		return emit(value)
+	case "collect":
+		err = r.Collect(ctx)
+	case "normalize":
+		err = r.Normalize(ctx)
+	case "screen":
+		err = r.Screen(ctx, false)
+	case "rescreen":
+		err = r.Screen(ctx, true)
+	case "export":
+		err = r.Export(ctx)
+	case "ingest":
+		err = r.Ingest(ctx)
+	case "run":
+		err = r.Run(ctx)
 	}
 	if err != nil {
 		return err
 	}
-	defer a.Close()
-	a.ConfigPath = configPath
-	emit := func(v any) error { return json.NewEncoder(os.Stdout).Encode(v) }
-	switch command {
-	case "collect":
-		return a.Collect()
-	case "screen":
-		return a.Screen()
-	case "rescreen":
-		return a.Rescreen()
-	case "retry":
-		return a.RetrySelection(selection)
-	case "deliver":
-		return a.Deliver()
-	case "run":
-		var failures []error
-		if err = a.Collect(); err != nil {
-			failures = append(failures, err)
-		}
-		if err = a.Screen(); err != nil {
-			failures = append(failures, err)
-		}
-		if err = a.Deliver(); err != nil {
-			failures = append(failures, err)
-		}
-		return errors.Join(failures...)
-	case "read":
-		if source != "" {
-			evidence, err := a.Resolve(source)
-			if err != nil {
-				return err
-			}
-			return emit(evidence)
-		}
-		page, err := a.ReadPage(cursor, limit)
-		if err != nil {
-			return err
-		}
-		return emit(page)
-	case "inbox":
-		var items []Selection
-		for _, s := range a.State.Selections {
-			if s.Receipt == nil && len(a.Read("senses:"+s.ID)) > 0 {
-				items = append(items, s)
-			}
-		}
-		return emit(items)
-	case "status":
-		pending, delivered, held := 0, 0, 0
-		for _, s := range a.State.Selections {
-			if s.Receipt != nil {
-				delivered++
-			} else if s.Held != "" || len(a.Read("senses:"+s.ID)) == 0 {
-				held++
-			} else {
-				pending++
-			}
-		}
-		return emit(a.status(pending, delivered, held))
-	default:
-		return errors.New("unknown command")
+	value, statusErr := r.Status()
+	if statusErr != nil {
+		return statusErr
 	}
+	return emit(value)
 }

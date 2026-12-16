@@ -1,8 +1,9 @@
 # Senses target specification — revision 2
 
-Status: target design, not implemented. This supersedes the earlier
-summary-per-observation prototype contract. Existing experiments do not
-establish compliance with this revision.
+Status: revision-2 core pipeline implemented. This supersedes the earlier
+summary-per-observation prototype contract. Historical experiments do not
+establish compliance with this revision. Advanced target behavior and current
+limits are distinguished in the implementation ledger.
 [Implementation status](implementation-status.md) separates design from runtime
 facts.
 
@@ -103,21 +104,21 @@ retract disclosures or guarantee secure erasure.
 
 ## Execution and storage
 
-Target stages are `collect`, `normalize`, `screen`, `export`, `ingest`. `run`
-performs one bounded pass; `plan` estimates work without inference, `status`
-reports progress, `read` resolves permitted evidence and `rescreen` explicitly
-reassesses history. These target commands are not implemented CLI claims. Each
-stage is independently resumable.
+Implemented stages are `collect`, `normalize`, `screen`, `export`, `ingest`.
+`run` performs one bounded pass; `plan` estimates work without inference,
+`status` reports progress, `read` resolves permitted evidence and `rescreen`
+explicitly reassesses history. See the executable
+[CLI grammar](configuration.md). Each stage is independently resumable.
 
 Use indexed SQLite data under `$AKASHA_DATA/senses`; only Cortex opens its
 store. Commit collection checkpoints, normalization views, assessments,
 publications and delivery milestones at their own boundaries. No transaction
 spans a model or Cortex process. Readers see committed snapshots.
 
-Status distinguishes raw, normalized, rule-decided, model-pending, kept,
-dropped, deferred, exported and delivered work from failed/held/retrying work.
-Report coverage, pending age, bytes and budget stops per source. Counts do not
-prove usefulness. Diagnostics contain IDs/reasons, not evidence or credentials.
+Status exposes raw, normalized, pending, kept, dropped, deferred, exported,
+delivered, failed and held counts. Richer per-source ages and budget telemetry
+remain a target extension. Counts do not prove usefulness. Diagnostics contain
+IDs/reasons, not evidence or credentials.
 
 ## Validation and limits
 
@@ -128,9 +129,8 @@ fixtures establish mechanics, not daily usefulness. Real-data evaluation follows
 configured data permissions and actual operator authorization; synthetic-only
 evaluation is not a product restriction.
 
-The existing Go/SQLite prototype preserves revision-1 behavior and is
-incompatible with this target design, although its packages have been organized
-under `internal/`. Old assessments/direct-add deliveries cannot be relabeled
-revision 2. GUI, multi-device sync, action execution and secure erasure remain
-out of scope. Capacity, latency, relevance quality and provider cost require
-measurement.
+The old Go/SQLite prototype is isolated under `internal/legacy` and
+`cmd/senses-prototype`; the root binary implements revision 2. Old
+assessments/direct-add deliveries cannot be relabeled revision 2. GUI,
+multi-device sync, action execution and secure erasure remain out of scope.
+Capacity, latency, relevance quality and provider cost require measurement.

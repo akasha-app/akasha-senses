@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/akasha-app/akasha-senses/internal/adapters"
-	"github.com/akasha-app/akasha-senses/internal/storage"
+	"github.com/akasha-app/akasha-senses/internal/legacy/adapters"
+	"github.com/akasha-app/akasha-senses/internal/legacy/storage"
 )
 
 type App struct {

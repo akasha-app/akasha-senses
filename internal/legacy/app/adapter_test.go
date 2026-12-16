@@ -17,7 +17,7 @@ func TestRegisteredNonFileFeedResumesInFreshReader(t *testing.T) {
 	const kind = "feed-fixture"
 	readerFactories[kind] = func(s Source) (Reader, error) { return resumedFeed{}, nil }
 	defer delete(readerFactories, kind)
-	c := Config{Sources: []Source{{ID: "feed", Kind: kind, Scope: "collection:synthetic", Screen: true, Deliver: true}}, Mode: "local", Screener: []string{"/usr/bin/python3", "../../testdata/screener.py"}}
+	c := Config{Sources: []Source{{ID: "feed", Kind: kind, Scope: "collection:synthetic", Screen: true, Deliver: true}}, Mode: "local", Screener: []string{"/usr/bin/python3", "../../../testdata/screener.py"}}
 	root := filepath.Join(t.TempDir(), "data")
 	a, err := Open(root, c)
 	if err != nil {

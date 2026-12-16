@@ -1,0 +1,17 @@
+{
+  "status": "local preparation only; explicit real-log transmission approval pending",
+  "source_sha256": "bd6bf1351661671123d471ceaa5a527f5abd362ee569454a85ac2ec93347c568",
+  "senses_binary_sha256": "d52d60987452d13a710db5d181e3694fe0c88dfc8a517ff0335f111d8d1d49d8",
+  "fixed_development_sessions": 2,
+  "raw_records_including_metadata": 1811,
+  "normalized_raw_records": 1811,
+  "contextual_views": 82,
+  "screening_targets": 101,
+  "captured_requests": 12,
+  "captured_request_bytes": 161262,
+  "captured_payload_sha256": "d6dc3c85fe7b39f329ba07b75b5f6e3b47004600080990724e707f86a9d2338f",
+  "model_destination": "Codex CLI remote gpt-6-luna / low",
+  "external_model_invoked": false,
+  "capture": "Independent SQLite backup; local stub returns defer. Capture assessments are not reused in the actual run.",
+  "private_artifacts": "Ignored .experiment/revision2-real-20261216/ only; no original text in this report."
+}

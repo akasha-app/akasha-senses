@@ -1,7 +1,7 @@
 # Akasha Senses
 
-Design revision 2: target architecture, not the existing experimental binary.
-See [implementation status](implementation-status.md).
+Design revision 2: the root executable now implements the core architecture. See
+[implementation status](implementation-status.md).
 
 ## Purpose
 
