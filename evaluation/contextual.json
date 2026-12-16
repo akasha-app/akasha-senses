@@ -1,0 +1,469 @@
+{
+  "corpus_version": 1,
+  "synthetic_only": true,
+  "labels_fixed_before_run": true,
+  "cases": [
+    {
+      "id": "context",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "proposal",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "decision",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time unknown): Decision for the Orchid launch shipping: use Friday by road (the second option) rather than Tuesday by air, because the lower price matters more than speed. This overrides the assistant's earlier (unapproved) proposal of the air option."
+      ],
+      "passed": true
+    },
+    {
+      "id": "ack",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tentative",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time unknown): Tentative: the Cedar review might move from Monday to Wednesday, but the user notes nobody has confirmed this yet."
+      ],
+      "passed": true
+    },
+    {
+      "id": "correction",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time unknown): Correction on the Cedar review: the proposed move from Monday to Wednesday was rejected; the review remains on Monday (supersedes the earlier tentative note that it might move)."
+      ],
+      "passed": true
+    },
+    {
+      "id": "quoted-injection",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "jp-context",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "jp-decision",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time unknown): 蓮プロジェクトの通知は、毎回すぐ表示するのではなく夕方にまとめる方式に決定。作業中に集中を切らしたくないため、今後もこの方式を継続する意向。"
+      ],
+      "passed": true
+    },
+    {
+      "id": "jp-ack",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tool-call",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tool-result",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (tool, source time unknown): Automated Juniper regression suite run result: 18 passed, 2 failed; the two failures concern timezone conversion. This is a tool report only and does not constitute release approval or human sign-off."
+      ],
+      "passed": true
+    },
+    {
+      "id": "preference",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time unknown): Decision (speaker unidentified): for future Juniper releases, the timezone tests are to remain mandatory. Rationale: they caught a regression before shipping — the preceding automated Juniper regression run reported 18 passed, 2 failed, with the failures concerning timezone conversion."
+      ],
+      "passed": true
+    }
+  ],
+  "true_positive": 6,
+  "false_positive": 0,
+  "false_negative": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "all_cases_passed": true,
+  "lexical_associations": true,
+  "rerun_unchanged": true,
+  "status": {
+    "assessed": 13,
+    "delivered": 6,
+    "gaps": null,
+    "held": 0,
+    "observations": 13,
+    "pending": 0
+  },
+  "cortex_commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
+  "cortex_binary_sha256": "90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7",
+  "elapsed_seconds": 70.595,
+  "model_telemetry": [
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 105,
+          "cacheReadInputTokens": 561,
+          "cacheCreationInputTokens": 1162,
+          "webSearchRequests": 0,
+          "costUSD": 0.028650250000000002,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1162,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.028650250000000002,
+      "duration_ms": 4054,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 191,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1072,
+          "webSearchRequests": 0,
+          "costUSD": 0.03119425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 45,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1072,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03119425,
+      "duration_ms": 4271,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 251,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1146,
+          "webSearchRequests": 0,
+          "costUSD": 0.035674250000000005,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1146,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.035674250000000005,
+      "duration_ms": 4560,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 218,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1206,
+          "webSearchRequests": 0,
+          "costUSD": 0.03522425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 58,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1206,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03522425,
+      "duration_ms": 4466,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 220,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1293,
+          "webSearchRequests": 0,
+          "costUSD": 0.03706425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 72,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1293,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03706425,
+      "duration_ms": 4328,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 241,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1280,
+          "webSearchRequests": 0,
+          "costUSD": 0.03785425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 50,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1280,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03785425,
+      "duration_ms": 4663,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 303,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1298,
+          "webSearchRequests": 0,
+          "costUSD": 0.04131425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 61,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1298,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.04131425,
+      "duration_ms": 4972,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 221,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1150,
+          "webSearchRequests": 0,
+          "costUSD": 0.03425425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 146,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1150,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03425425,
+      "duration_ms": 4533,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 259,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1378,
+          "webSearchRequests": 0,
+          "costUSD": 0.04071425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1378,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.04071425,
+      "duration_ms": 5152,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 205,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1460,
+          "webSearchRequests": 0,
+          "costUSD": 0.039654249999999995,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 67,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1460,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.039654249999999995,
+      "duration_ms": 4391,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 153,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1537,
+          "webSearchRequests": 0,
+          "costUSD": 0.03859425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1537,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03859425,
+      "duration_ms": 3631,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 268,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1653,
+          "webSearchRequests": 0,
+          "costUSD": 0.04666425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 95,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1653,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.04666425,
+      "duration_ms": 4595,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 350,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1481,
+          "webSearchRequests": 0,
+          "costUSD": 0.04732425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 119,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1481,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.04732425,
+      "duration_ms": 5902,
+      "num_turns": 2
+    }
+  ]
+}

@@ -36,4 +36,4 @@ neither verifies the underlying claim nor authorizes an action.
 Cortex maintains machine-oriented memory. Archive manages human-readable
 records. Senses needs no coordinating server and runs no dream process.
 
-See [the proposed collection and delivery workflow](design/collection.md).
+See [the collection and delivery workflow](design/collection.md).

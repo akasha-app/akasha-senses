@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory(prefix="senses-experiment-") as directory:
     for kind in (["markdown"] if args.model else ["markdown", "claude", "codex"]):
         path = work / kind
         path.mkdir(mode=0o700)
-        sources.append(dict(id=kind, kind=kind, root=str(path), screen=True, deliver=True))
+        sources.append(dict(id=kind, kind=kind, root=str(path), screen=True, deliver=True,
+                            remote_categories=["document"] if args.model else []))
         if kind == "markdown":
             (path / "plan.md").write_text("Commitment: ORCHID-729 launches on Thursday. The owner confirmed this decision.")
         else:
@@ -66,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="senses-experiment-") as directory:
     recall = run(cortex, "recall", request={"cue": "ORCHID-729"})
     assert recall["items"], recall
     evidence = senses("read", "--source", recall["items"][0]["source"])
-    assert len(evidence) == 1 and "ORCHID-729" in evidence[0]["text"], evidence
+    assert len(evidence["observations"]) == 1 and "ORCHID-729" in evidence["observations"][0]["text"], evidence
     senses("run")
     second = senses("status")
     assert first == second, (first, second)

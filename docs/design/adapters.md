@@ -1,9 +1,13 @@
 # Adding a source
 
-Proposed internal boundary for [collection](collection.md). Start with
+Internal boundary for [collection](collection.md). Start with
 built-in Go adapters. Multiple instances of an existing adapter need
 configuration only. A new format needs a package and one registration
 in the CLI. Adding a package requires rebuilding the binary.
+The reference experiment keeps local file discovery shared between its three
+decoders; `adapters.go` exercises the `Reader` boundary and atomic page admission
+with a non-file fixture. Moving each built-in decoder to its own package is a
+production organization task, not a different source protocol.
 
 ## What an adapter implements
 

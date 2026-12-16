@@ -1,0 +1,13 @@
+{
+  "files": 1000,
+  "input_bytes": 3989890,
+  "per_pass_file_budget": 200,
+  "initial_passes": 5,
+  "initial_collection_seconds": 0.527,
+  "one_replay_pass_seconds": 0.047,
+  "store_bytes": 8511488,
+  "duplicate_observations": 0,
+  "synthetic_only": true,
+  "storage": "single atomic JSON state in SQLite",
+  "limitation": "One local run; measures collection only. Does not establish production throughput or model costs."
+}

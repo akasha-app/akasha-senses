@@ -1,6 +1,6 @@
 # Screening observations
 
-Proposed external command contract for [Senses](collection.md).
+External command contract for [Senses v1](../spec.md).
 The command classifies supplied text. Senses controls which text leaves
 the store and which selections may enter Cortex.
 
@@ -12,6 +12,10 @@ uncertainty and scope. Distinguish a request, a proposal and an observed
 result. Avoid routine acknowledgments, repeated context and incidental
 output. Let each source refine the criteria. A model's selection criteria
 cannot override exclusions.
+The reference policy preserves the target's language, proper names and key terms.
+Latin identifiers are separated from adjacent Japanese text. Unrequested
+translation can remove the lexical cues needed to retrieve the memory; query
+rephrasing is not a substitute for preserving those cues.
 
 Keep screening opt-in per source. Collection can finish before a screener
 is configured. Default to local processing. Require a declared execution
@@ -90,6 +94,13 @@ All shown fields are required. Passage IDs are unique within the request.
 The role is `target` or `context`. Kind and actor are descriptive strings
 supplied by the adapter. Optional `part` and `parts` are positive integers
 giving the one-based position and total count for split passages.
+Optional `source_time` retains the recorded source timestamp. A screener must not
+interpret relative dates using its execution clock when source time is unknown.
+The reference experiment uses one target passage per unit and up to four earlier
+observations as session context, plus the matching call when available. Markdown
+uses neighboring passages and old/new revision context. Whole optional context
+passages may be omitted to fit the request; the unit records `context_omitted`.
+Target passages and required metadata are never silently truncated.
 
 An empty selections array is a successful skip. Require each selection to
 have a nonblank summary and distinct supplied citations including at least

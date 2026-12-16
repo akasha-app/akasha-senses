@@ -1,6 +1,6 @@
 # Running and recovering a pass
 
-Proposed behavior for the [collection workflow](collection.md).
+Recovery behavior for the [Senses v1 contract](../spec.md).
 
 ## Three independent checkpoints
 
@@ -48,7 +48,7 @@ when resolving an old citation. Keep source-specific positions internal.
 
 ## Bounded work
 
-Once screening and delivery are enabled for a source, the proposed default
+Once screening and delivery are enabled for a source, the default
 is to include the full permitted backlog. Let an operator preview counts and
 input bytes locally before invoking a model. Provide independent controls
 for source selection, screening scope and delivery. No automatic inference
@@ -117,7 +117,9 @@ after the inbox drains.
 Invoke `akasha-cortex mutate` directly with the same resolved
 `AKASHA_DATA`. Send one compact UTF-8 JSON line on stdin, then close
 stdin. Limit the encoded request to 16 MiB. Block oversized selections
-without truncation. Omit `base`, `--connect` and the reserved `md:` prefix.
+without truncation. Omit `base` and the reserved `md:` prefix. The v1 default
+uses `--connect lexical` with the pinned compatible Cortex build. Freeze that
+policy with the addition; `none` and `defer` are explicit alternatives.
 For example, the [sample assessment](screening.md#protocol-v1) could
 produce this request with a fictional selection ID.
 
@@ -125,12 +127,14 @@ produce this request with a fictional selection ID.
 {"key":"senses:q7","changes":[{"op":"add","id":"senses:memory:q7","source":"senses:q7","text":"Observation summary (person, time unknown): A Friday pickup may move to Thursday. The change is unconfirmed."}]}
 ```
 
-Require success and one JSON receipt on stdout. The version reports
+Require success, one JSON receipt, and the final JSON association report on stdout.
+The receipt and final report are separate milestones. The version reports
 the graph version at response time and can advance between retries.
-An example receipt in an empty store follows.
+An example receipt and final report in an empty store follow.
 
-```json
+```jsonl
 {"applied":true,"key":"senses:q7","version":1}
+{"method":"lexical","version":1,"created":0,"pending":0,"processed":1}
 ```
 
 On failure, parse the JSON error on stdout. Keep diagnostics out of the
@@ -140,7 +144,7 @@ outcome uncertain unless a definitive rejection is available.
 
 | Outcome | Next step |
 | --- | --- |
-| Matching key, integer version and boolean `applied` | Record the receipt and close the item, including when `applied` is false |
+| Matching receipt and successful final report | Record both and close the item, including when `applied` is false |
 | Process stops after Cortex committed but before Senses saved the receipt | Replay the saved batch after rechecking policy |
 | Missing, malformed or mismatched receipt | Keep the outcome unknown and retry the same batch within the retry budget |
 | `source_changed` or an ID conflict | Stop that item and surface the conflict without assigning another key |
@@ -153,14 +157,16 @@ assumption. Senses cannot guarantee deduplication across independent stores.
 
 ## Retrieval and evidence
 
-The current Cortex CLI can retrieve a keyed observation by its text.
-Non-Markdown keyed additions bypass initial association building, even
-with `--connect`. Delivery promises no initial edges. A later dream or
-another authorized caller can link the memory. Replaying an accepted
+The pinned compatible Cortex CLI can retrieve a keyed observation by its text.
+An explicit `--connect lexical` opts a first immutable keyed addition into
+initialization. A pass with no candidate creates no edge; receipt acceptance
+alone does not prove initialization finished. The experiment inspects actual
+`suggested:lexical` links between related memories. A later dream or
+another authorized caller can change the links. Replaying an accepted
 batch confirms earlier ingestion even if the memory has since been
 edited or retired.
 
-Use the returned `source` as an opaque lookup value. The proposed
+Use the returned `source` as an opaque lookup value. The
 `akasha-senses read --source senses:q7` resolves the selection to its
 assessment and cited passages in citation order, with source attribution
 and revision references. Recheck access to the full assessment input.

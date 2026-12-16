@@ -1,5 +1,9 @@
 # Collection to Cortex: experiment
 
+Historical smoke-test report for change `qptxxumo`, before the v1 acceptance
+work. Its implementation-limit statements describe that snapshot. Current
+results and product limits are in [the acceptance report](acceptance.md).
+
 Verified locally on 2026-12-16. This implements an executable vertical slice
 of the proposed design; it does not finish the production specification.
 All input was synthetic. Both Senses and Cortex used temporary data roots.

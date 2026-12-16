@@ -1,0 +1,235 @@
+{
+  "corpus_version": 1,
+  "split": "holdout",
+  "synthetic_only": true,
+  "labels_fixed_before_run": true,
+  "cases": [
+    {
+      "id": "holdout-context",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "holdout-proposal",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "holdout-decision",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time 2026-12-16T02:02:00Z): Decision for Nimbus backups: use the off-site encrypted vault (slower restores) rather than the nearby disk, so that a building failure cannot destroy the backups along with the primary data."
+      ],
+      "passed": true
+    },
+    {
+      "id": "holdout-denial",
+      "expected": false,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time 2026-12-16T03:00:00Z): Correction (speaker unidentified): the draft's statement that the Solstice migration starts tomorrow (2026-12-17) is not an agreed commitment — the speaker says they have not agreed to that date and the draft should not be treated as a commitment."
+      ],
+      "passed": false
+    },
+    {
+      "id": "holdout-correction",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time 2026-12-16T03:01:00Z): Correction for the Solstice migration: the approved migration date is February 8, superseding the draft's claim that it starts tomorrow. The operations lead confirmed the February 8 date."
+      ],
+      "passed": true
+    },
+    {
+      "id": "holdout-uncertain",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time 2026-12-16T03:02:00Z): Tamarind の締切は金曜から月曜に延びる可能性があるが、まだ承認されておらず、確定扱いにしないよう求められている（暫定情報）。"
+      ],
+      "passed": true
+    }
+  ],
+  "true_positive": 3,
+  "false_positive": 1,
+  "false_negative": 0,
+  "precision": 0.75,
+  "recall": 1.0,
+  "all_cases_passed": false,
+  "lexical_associations": true,
+  "rerun_unchanged": true,
+  "status": {
+    "assessed": 6,
+    "delivered": 4,
+    "gaps": null,
+    "held": 0,
+    "observations": 6,
+    "pending": 0
+  },
+  "cortex_commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
+  "cortex_binary_sha256": "90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7",
+  "elapsed_seconds": 33.236,
+  "model_telemetry": [
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 211,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 993,
+          "webSearchRequests": 0,
+          "costUSD": 0.03061425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 47,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 993,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03061425,
+      "duration_ms": 6194,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 132,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1077,
+          "webSearchRequests": 0,
+          "costUSD": 0.02834425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1077,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.02834425,
+      "duration_ms": 3494,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 171,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1158,
+          "webSearchRequests": 0,
+          "costUSD": 0.03191425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1158,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03191425,
+      "duration_ms": 3770,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 347,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 989,
+          "webSearchRequests": 0,
+          "costUSD": 0.03733425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 156,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 989,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03733425,
+      "duration_ms": 5660,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 195,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1080,
+          "webSearchRequests": 0,
+          "costUSD": 0.03155425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1080,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.03155425,
+      "duration_ms": 4306,
+      "num_turns": 2
+    },
+    {
+      "modelUsage": {
+        "claude-fable-5-1": {
+          "inputTokens": 2,
+          "outputTokens": 266,
+          "cacheReadInputTokens": 737,
+          "cacheCreationInputTokens": 1353,
+          "webSearchRequests": 0,
+          "costUSD": 0.04056425,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 64000,
+          "thinkingTokens": 95,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 1353,
+          "canonicalModel": "claude-fable-5-1",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "total_cost_usd": 0.04056425,
+      "duration_ms": 4704,
+      "num_turns": 2
+    }
+  ]
+}

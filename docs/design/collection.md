@@ -1,8 +1,8 @@
 # From observation to Cortex
 
-Working proposal for the [Senses goals](../concept.md). The command names
-describe the intended interface. An [experimental vertical slice](../experiments/vertical-slice.md)
-implements a subset; the complete behavior below is not yet implemented.
+Collection design for the [Senses v1 contract](../spec.md).
+The [acceptance report](../experiments/acceptance.md) maps its requirements to
+executable experiments. The earlier vertical slice is historical evidence only.
 
 ## Agreed scope
 
@@ -45,7 +45,7 @@ Long options require two leading hyphens and use lowercase words separated
 by hyphens. Pass values as separate arguments. Reject single-hyphen long
 options even if the argument parser accepts them by default.
 
-## Proposed workflow
+## Workflow
 
 1. **collect** scans configured sources once. Persist each accepted observation
    and its source checkpoint together. Continue other sources after a failure

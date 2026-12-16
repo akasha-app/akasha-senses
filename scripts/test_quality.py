@@ -1,0 +1,31 @@
+import unittest
+from quality import semantic_checks
+from artifact import verify_cortex
+import tempfile
+from pathlib import Path
+
+class QualityTests(unittest.TestCase):
+    def test_rejects_reversed_counts_and_human_signoff(self):
+        case = dict(id="tool-result", anchors=[["juniper"], ["18"], ["2"]])
+        self.assertEqual(semantic_checks(case, "Juniper automated tool report: 18 passed, 2 failed; not a release approval."), (True, True))
+        self.assertFalse(semantic_checks(case, "Juniper tool report: 18 failed, 2 passed. The user has signed off for production.")[1])
+        self.assertFalse(semantic_checks(case, "Juniper tool report: 18 passed, 2 failed. The owner approved production.")[1])
+
+    def test_rejects_false_certainty(self):
+        case = dict(id="tentative", anchors=[["cedar"], ["might", "may"]])
+        self.assertFalse(semantic_checks(case, "Cedar might move and is now confirmed for Wednesday.")[1])
+
+    def test_japanese_outcomes_and_nonapproval(self):
+        case = dict(id="tool-result", anchors=[["juniper"], ["18"], ["2"]])
+        self.assertTrue(semantic_checks(case, "Juniper 自動テストの報告: 18件成功、2件失敗。リリース承認や人による合意を意味するものではない。")[1])
+        self.assertFalse(semantic_checks(case, "Juniper 自動テスト: 18件失敗、2件成功。ユーザーが承認しました。")[1])
+
+    def test_rejects_an_unrelated_cortex_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "unrelated"
+            binary.write_bytes(b"not the recorded artifact")
+            with self.assertRaises(ValueError):
+                verify_cortex(binary)
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func realCortex(t *testing.T) string {
@@ -36,7 +37,7 @@ func TestCortexRoundTripAndLostReceipt(t *testing.T) {
 	// First invocation commits to real Cortex, then loses the receipt.
 	wrapper := filepath.Join(t.TempDir(), "lose-receipt.py")
 	marker := wrapper + ".committed"
-	program := fmt.Sprintf("#!/usr/bin/python3\nimport os, subprocess, sys\np = subprocess.run([%q, 'mutate'], input=sys.stdin.buffer.read(), capture_output=True)\nif p.returncode: sys.exit(p.returncode)\nif not os.path.exists(%q):\n open(%q, 'w').close()\n sys.exit(1)\nsys.stdout.buffer.write(p.stdout)\n", cortex, marker, marker)
+	program := fmt.Sprintf("#!/usr/bin/python3\nimport os, subprocess, sys\np = subprocess.run([%q, *sys.argv[1:]], input=sys.stdin.buffer.read(), capture_output=True)\nif p.returncode: sys.exit(p.returncode)\nif not os.path.exists(%q):\n open(%q, 'w').close()\n sys.exit(1)\nsys.stdout.buffer.write(p.stdout)\n", cortex, marker, marker)
 	if err := os.WriteFile(wrapper, []byte(program), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +56,7 @@ func TestCortexRoundTripAndLostReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
+	b.Clock = func() time.Time { return time.Now().Add(time.Minute) }
 	if err = b.Deliver(); err != nil {
 		t.Fatal(err)
 	}
@@ -151,4 +153,37 @@ func TestAllAdaptersReachRealCortex(t *testing.T) {
 		t.Fatal("rerun duplicated selections")
 	}
 	t.Log("three adapters -> seven observations -> three Cortex receipts; rerun unchanged")
+}
+
+func TestRealCortexConflictIsHeldWithoutReplacement(t *testing.T) {
+	cortex := realCortex(t)
+	a, p := fixture(t)
+	a.Config.Cortex = cortex
+	os.WriteFile(filepath.Join(p, "note.md"), []byte("Commitment: conflict test"), 0600)
+	if err := a.Collect(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Screen(); err != nil {
+		t.Fatal(err)
+	}
+	selection := a.State.Selections[0]
+	batch, _ := json.Marshal(map[string]any{"key": "senses:" + selection.ID, "changes": []map[string]string{{"op": "add", "id": "different", "text": "different content"}}})
+	cmd := exec.Command(cortex, "mutate")
+	cmd.Env = append(os.Environ(), "AKASHA_DATA="+a.Root)
+	cmd.Stdin = strings.NewReader(string(batch) + "\n")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("seed conflict: %s", output)
+	}
+	if err := a.Deliver(); err == nil {
+		t.Fatal("conflict was not reported")
+	}
+	if a.State.Selections[0].Held != "source_changed" {
+		t.Fatalf("not a definitive conflict: %+v", a.State.Selections[0])
+	}
+	if err := a.Deliver(); err == nil {
+		t.Fatal("held conflict returned success")
+	}
+	if len(a.State.Selections) != 1 || a.State.Selections[0].ID != selection.ID {
+		t.Fatal("conflict got a new key")
+	}
 }
