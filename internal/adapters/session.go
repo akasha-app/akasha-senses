@@ -1,233 +1,13 @@
-package main
+package adapters
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
-	"unicode/utf8"
 )
-
-func stableRead(path string) ([]byte, error) {
-	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW, 0)
-	if err != nil {
-		return nil, err
-	}
-	f := os.NewFile(uintptr(fd), path)
-	defer f.Close()
-	before, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !before.Mode().IsRegular() || before.Size() > 16<<20 {
-		return nil, errors.New("unsupported file or file too large")
-	}
-	b, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
-	if err != nil {
-		return nil, err
-	}
-	after, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	current, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > 16<<20 || !os.SameFile(before, current) || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-		return nil, errors.New("file changed during read")
-	}
-	if !utf8.Valid(b) {
-		return nil, errors.New("invalid UTF-8")
-	}
-	return b, nil
-}
-func (a *App) gap(source, reason string) {
-	a.State.Gaps = append(a.State.Gaps, Gap{Source: source, Reason: reason})
-}
-func (a *App) Collect() error {
-	if err := a.refreshPolicy(); err != nil {
-		return err
-	}
-	initialObservations := len(a.State.Observations)
-	a.State.Gaps = nil
-	a.State.Omissions = map[string]int{}
-	a.State.CollectionLimited = map[string]bool{}
-	if a.State.ScanCursor == nil {
-		a.State.ScanCursor = map[string]string{}
-	}
-	files, scanBytes := 0, 0
-	fileLimit := a.Config.CollectFiles
-	if fileLimit == 0 {
-		fileLimit = 1000
-	}
-	byteLimit := a.Config.CollectBytes
-	if byteLimit == 0 {
-		byteLimit = 64 << 20
-	}
-	for offset := 0; offset < len(a.Config.Sources); offset++ {
-		s := a.Config.Sources[(a.State.SourceOffset+offset)%len(a.Config.Sources)]
-		if factory := readerFactories[s.Kind]; factory != nil {
-			reader, factoryErr := factory(s)
-			if factoryErr != nil {
-				a.gap(s.ID, "adapter configuration failed")
-				continue
-			}
-			after := a.State.AdapterCheckpoint[s.ID]
-			page, readErr := reader.Next(context.Background(), after, Budget{Items: a.Config.MaxItems, Bytes: byteLimit - scanBytes})
-			if readErr != nil {
-				a.gap(s.ID, "adapter read failed")
-				continue
-			}
-			if err := a.commitPage(s, after, page); err != nil {
-				a.gap(s.ID, "adapter page rejected")
-			}
-			a.State.CollectionLimited[s.ID] = page.More
-			continue
-		}
-		if a.pathDenied(s.Root) {
-			continue
-		}
-		info, err := os.Lstat(s.Root)
-		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			a.gap(s.ID, "root unavailable or unsupported")
-			continue
-		}
-		visited := map[string]bool{}
-		type job struct{ path, object string }
-		var jobs []job
-		err = filepath.WalkDir(s.Root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if a.pathDenied(path) {
-				if d.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if d.Type()&os.ModeSymlink != 0 {
-				return nil
-			}
-			if d.IsDir() {
-				return nil
-			}
-			ext := strings.ToLower(filepath.Ext(path))
-			if s.Kind == "markdown" && ext != ".md" || s.Kind != "markdown" && ext != ".jsonl" {
-				return nil
-			}
-			rel, _ := filepath.Rel(s.Root, path)
-			object := s.ID + ":" + digest([]byte(rel))
-			visited[object] = true
-			jobs = append(jobs, job{path, object})
-			return nil
-		})
-		start := 0
-		for i, j := range jobs {
-			if j.path <= a.State.ScanCursor[s.ID] {
-				start = i + 1
-			}
-		}
-		for i := 0; i < len(jobs); i++ {
-			if err := a.refreshPolicy(); err != nil {
-				return err
-			}
-			if files >= fileLimit {
-				a.State.CollectionLimited[s.ID] = true
-				break
-			}
-			j := jobs[(start+i)%len(jobs)]
-			info, statErr := os.Lstat(j.path)
-			if statErr != nil {
-				a.gap(s.ID, "file unavailable")
-				continue
-			}
-			if scanBytes+int(info.Size()) > byteLimit {
-				a.State.CollectionLimited[s.ID] = true
-				continue
-			}
-			files++
-			scanBytes += int(info.Size())
-			b, readErr := stableRead(j.path)
-			if readErr != nil {
-				a.gap(s.ID, "file unreadable, unstable or unsupported")
-				continue
-			}
-			if s.Kind == "markdown" {
-				a.markdown(s, j.object, j.path, b)
-			} else {
-				a.session(s, j.object, j.path, b)
-			}
-			a.State.ScanCursor[s.ID] = j.path
-		}
-		if err != nil {
-			a.gap(s.ID, "enumeration incomplete")
-		} else if s.Kind == "markdown" {
-			for object, state := range a.State.Objects {
-				if strings.HasPrefix(object, s.ID+":") && !visited[object] && state.Digest != "removed" {
-					path := state.Path
-					if path == "" {
-						continue
-					}
-					if a.pathDenied(path) {
-						continue
-					}
-					state.Revision++
-					state.Digest = "removed"
-					a.State.Objects[object] = state
-					a.appendObservation(Observation{Source: s.ID, Object: object, Revision: state.Revision, Kind: "removed", Actor: "unknown", Paths: []string{path}})
-				}
-			}
-		}
-	}
-	if len(a.Config.Sources) > 0 {
-		a.State.SourceOffset = (a.State.SourceOffset + 1) % len(a.Config.Sources)
-	}
-	if err := a.refreshPolicy(); err != nil {
-		return err
-	}
-	kept := a.State.Observations[:initialObservations]
-	for _, o := range a.State.Observations[initialObservations:] {
-		if a.eligible(o) {
-			kept = append(kept, o)
-		}
-	}
-	a.State.Observations = kept
-	if err := a.save(); err != nil {
-		return err
-	}
-	if len(a.State.Gaps) > 0 {
-		return errors.New("collection incomplete; inspect status for coverage gaps")
-	}
-	return nil
-}
-func (a *App) markdown(s Source, object, path string, b []byte) {
-	state := a.State.Objects[object]
-	hash := digest(b)
-	if state.Digest == hash {
-		return
-	}
-	state.Revision++
-	state.Digest = hash
-	o := Observation{Source: s.ID, Object: object, Revision: state.Revision, Kind: "document", Actor: "unknown", Text: string(b), Paths: []string{path}}
-	if !a.eligible(o) {
-		state.Denied = true
-		a.State.Objects[object] = state
-		return
-	}
-	a.State.Objects[object] = state
-	state.Path = path
-	a.State.Objects[object] = state
-	a.appendObservation(o)
-}
 
 type nativeRecord struct {
 	Type        string          `json:"type"`
@@ -241,6 +21,7 @@ type nativeRecord struct {
 	IsSidechain bool            `json:"isSidechain"`
 }
 type nativeMessage struct {
+	UserActor string          `json:"-"`
 	Type      string          `json:"type"`
 	Role      string          `json:"role"`
 	Content   json.RawMessage `json:"content"`
@@ -293,33 +74,27 @@ func textualResult(raw json.RawMessage) (string, bool) {
 	}
 	return strings.Join(texts, "\n"), omitted
 }
-func policyPaths(raw json.RawMessage) []string {
-	var value any
-	if json.Unmarshal(raw, &value) != nil {
-		return nil
-	}
-	var out []string
-	var visit func(any)
-	visit = func(v any) {
-		switch x := v.(type) {
-		case string:
-			if filepath.IsAbs(x) {
-				out = append(out, x)
-			}
-		case map[string]any:
-			for _, v := range x {
-				visit(v)
-			}
-		case []any:
-			for _, v := range x {
-				visit(v)
-			}
-		}
-	}
-	visit(value)
-	return out
+
+type sessionInfo struct {
+	Paths                       []string
+	SessionID, ParentID, Origin string
+	InvalidLocation             bool
 }
-func (a *App) session(s Source, object, path string, b []byte) {
+type decodedRecord struct {
+	Message       nativeMessage
+	Skip          bool
+	Omission, Gap string
+	Fatal         bool
+}
+type sessionDecoder func(nativeRecord, *sessionInfo) decodedRecord
+type sessionAdapter struct{}
+
+func (sessionAdapter) Traits() Traits { return Traits{RequiresLocation: true} }
+
+func (sessionAdapter) Extension() string                          { return ".jsonl" }
+func (sessionAdapter) Complete(*Context, Source, map[string]bool) {}
+
+func (a *Context) session(s Source, object, path string, b []byte, decode sessionDecoder, inherit bool) {
 	if len(b) == 0 {
 		state := a.State.Objects[object]
 		if len(state.LineHashes) > 0 || a.State.Objects[object+":prefix"].Revision > 0 {
@@ -371,60 +146,28 @@ func (a *App) session(s Source, object, path string, b []byte) {
 		if r.SessionID != "" {
 			sessionID = r.SessionID
 		}
-		if s.Kind == "codex" && (r.Type == "session_meta" || r.Type == "turn_context") {
-			var meta struct {
-				Cwd        string          `json:"cwd"`
-				ID         string          `json:"id"`
-				Source     json.RawMessage `json:"source"`
-				ForkedFrom string          `json:"forked_from_id"`
-			}
-			if json.Unmarshal(r.Payload, &meta) != nil {
-				a.gap(s.ID, "malformed metadata")
+		info := sessionInfo{Paths: paths, SessionID: sessionID, ParentID: parentID, Origin: origin}
+		decoded := decode(r, &info)
+		paths, sessionID, parentID, origin = info.Paths, info.SessionID, info.ParentID, info.Origin
+		if info.InvalidLocation {
+			a.gap(s.ID, "session location invalid")
+			state.Denied = true
+		}
+		if decoded.Omission != "" {
+			a.State.Omissions[s.ID+":"+decoded.Omission]++
+		}
+		if decoded.Gap != "" {
+			a.gap(s.ID, decoded.Gap)
+			if decoded.Fatal {
 				return
 			}
-			if meta.Cwd != "" {
-				if filepath.IsAbs(meta.Cwd) {
-					paths = append(paths, meta.Cwd)
-				} else {
-					a.gap(s.ID, "session location invalid")
-					state.Denied = true
-				}
-			}
-			if meta.ID != "" {
-				sessionID = meta.ID
-			}
-			if len(meta.Source) > 0 {
-				origin = stringValue(meta.Source)
-			}
-			if meta.ForkedFrom != "" {
-				parentID = meta.ForkedFrom
-			}
 			continue
 		}
-		if s.Kind == "codex" && (r.Type == "event_msg" || r.Type == "world_state" || r.Type == "token_usage_record") {
-			a.State.Omissions[s.ID+":mirror_or_metadata"]++
+		if decoded.Skip {
 			continue
 		}
-		if s.Kind == "claude" && claudeMetadata[r.Type] {
-			a.State.Omissions[s.ID+":metadata"]++
-			continue
-		}
-		var m nativeMessage
-		if s.Kind == "claude" && (r.Type == "user" || r.Type == "assistant") {
-			if json.Unmarshal(r.Message, &m) != nil {
-				a.gap(s.ID, "malformed message")
-				return
-			}
-			m.Type = "message"
-		} else if s.Kind == "codex" && r.Type == "response_item" {
-			if json.Unmarshal(r.Payload, &m) != nil {
-				a.gap(s.ID, "malformed response item")
-				return
-			}
-		} else {
-			a.gap(s.ID, "unsupported session record")
-			continue
-		}
+		m := decoded.Message
+
 		base := Observation{Source: s.ID, Object: object, Actor: "unknown", NativeID: sessionID, ParentID: parentID, SourceTime: r.Timestamp, Origin: origin}
 		if r.UUID != "" {
 			base.NativeID = r.UUID
@@ -443,8 +186,8 @@ func (a *App) session(s Source, object, path string, b []byte) {
 			a.State.Omissions[s.ID+":private_reasoning"]++
 			continue
 		case "message":
-			if s.Kind == "claude" && m.Role == "user" {
-				base.Actor = "user-envelope"
+			if m.Role == "user" && m.UserActor != "" {
+				base.Actor = m.UserActor
 			}
 			if m.Role == "assistant" {
 				base.Actor = "assistant"
@@ -595,7 +338,7 @@ func (a *App) session(s Source, object, path string, b []byte) {
 		}
 		a.State.Objects[key] = ObjectState{Digest: fingerprint}
 		if a.eligible(o) {
-			if s.Kind == "claude" && o.NativeID != "" && o.Origin == "sidechain" {
+			if inherit && o.NativeID != "" && o.Origin == "sidechain" {
 				for _, old := range a.State.Observations {
 					if old.Object != o.Object && old.NativeID == o.NativeID && old.Kind == o.Kind && old.Text == o.Text {
 						o.Inherited = true

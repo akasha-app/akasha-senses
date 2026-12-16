@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -6,32 +6,10 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/akasha-app/akasha-senses/internal/adapters"
 )
 
-type Passage struct {
-	ID          string `json:"id"`
-	Observation string `json:"observation"`
-	Start       int    `json:"start"`
-	End         int    `json:"end"`
-	Role        string `json:"role"`
-	Kind        string `json:"kind"`
-	Actor       string `json:"actor"`
-	Text        string `json:"text"`
-	Part        int    `json:"part,omitempty"`
-	Parts       int    `json:"parts,omitempty"`
-}
-type Unit struct {
-	ID             string    `json:"id"`
-	Observation    string    `json:"observation"`
-	Targets        []Passage `json:"targets"`
-	Context        []Passage `json:"context"`
-	Active         string    `json:"active,omitempty"`
-	Attempts       int       `json:"attempts,omitempty"`
-	RetryAt        int64     `json:"retry_at,omitempty"`
-	Failure        string    `json:"failure,omitempty"`
-	Fingerprint    string    `json:"fingerprint,omitempty"`
-	ContextOmitted int       `json:"context_omitted"`
-}
 type modelPassage struct {
 	ID         string `json:"id"`
 	Role       string `json:"role"`
@@ -130,7 +108,8 @@ func (a *App) ensureUnits() error {
 				a.State.Units = append(a.State.Units, unit)
 			}
 		}
-		if source.Kind == "markdown" {
+		adapter, fileSource := adapters.Lookup(source.Kind)
+		if fileSource && adapter.Traits().Document {
 			var previous *Observation
 			for j := i - 1; j >= 0; j-- {
 				if a.State.Observations[j].Object == o.Object {

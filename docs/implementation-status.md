@@ -4,6 +4,12 @@ The repository currently contains a revision-1 experiment and a revision-2
 target design. The design is not implemented. Existing acceptance does not
 validate it.
 
+The existing prototype has been physically organized under `internal/` with a
+thin root entry point and source-specific adapter files. This preserves its
+revision-1 runtime/store/selection behavior; it does not implement the new raw
+normalization boundary or owned bulk screening. See the
+[package guide](packages.md).
+
 | Area          | Existing prototype                                          | Revision-2 target                                                        |
 | ------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Collection    | Decoder produces observations directly                      | Collector admits raw records through acquisition adapters                |

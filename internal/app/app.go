@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -17,123 +17,16 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/akasha-app/akasha-senses/internal/adapters"
+	"github.com/akasha-app/akasha-senses/internal/storage"
 )
 
-type Source struct {
-	ID               string   `json:"id"`
-	Kind             string   `json:"kind"`
-	Root             string   `json:"root"`
-	Screen           bool     `json:"screen"`
-	Deliver          bool     `json:"deliver"`
-	RemoteCategories []string `json:"remote_categories,omitempty"`
-	Scope            string   `json:"scope,omitempty"`
-}
-type Config struct {
-	Sources          []Source `json:"sources"`
-	ExcludePaths     []string `json:"exclude_paths"`
-	ExcludeTools     []string `json:"exclude_tools"`
-	ExcludeText      []string `json:"exclude_text"`
-	Screener         []string `json:"screener"`
-	Mode             string   `json:"mode"`
-	AllowRemote      bool     `json:"allow_remote_synthetic"`
-	Criteria         string   `json:"criteria"`
-	Cortex           string   `json:"cortex"`
-	TimeoutSeconds   int      `json:"timeout_seconds"`
-	MaxItems         int      `json:"max_items"`
-	MaxInputBytes    int      `json:"max_input_bytes"`
-	MaxRunInputBytes int      `json:"max_run_input_bytes"`
-	ModelIdentity    string   `json:"model_identity"`
-	Connect          string   `json:"connect"`
-	CollectFiles     int      `json:"collect_files"`
-	CollectBytes     int      `json:"collect_bytes"`
-	MaxAttempts      int      `json:"max_attempts"`
-}
-type Observation struct {
-	ID            string   `json:"id"`
-	Source        string   `json:"source"`
-	Object        string   `json:"object"`
-	Revision      int      `json:"revision"`
-	Kind          string   `json:"kind"`
-	Actor         string   `json:"actor"`
-	Text          string   `json:"text"`
-	Paths         []string `json:"paths"`
-	CallID        string   `json:"call_id,omitempty"`
-	Tool          string   `json:"tool,omitempty"`
-	GuardText     string   `json:"guard_text,omitempty"`
-	LocationKnown bool     `json:"location_known"`
-	NativeID      string   `json:"native_id,omitempty"`
-	ParentID      string   `json:"parent_id,omitempty"`
-	SourceTime    string   `json:"source_time,omitempty"`
-	Origin        string   `json:"origin,omitempty"`
-	Position      string   `json:"position,omitempty"`
-	Inherited     bool     `json:"inherited,omitempty"`
-	Time          string   `json:"observed_at"`
-}
-type ObjectState struct {
-	Path       string   `json:"path,omitempty"`
-	Digest     string   `json:"digest"`
-	Revision   int      `json:"revision"`
-	Denied     bool     `json:"denied"`
-	LineHashes []string `json:"line_hashes,omitempty"`
-}
-type Assessment struct {
-	Observation    string          `json:"observation"`
-	Request        json.RawMessage `json:"request"`
-	Response       json.RawMessage `json:"response"`
-	ID             string          `json:"id"`
-	Unit           string          `json:"unit"`
-	Inputs         []Passage       `json:"inputs"`
-	CriteriaDigest string          `json:"criteria_digest"`
-	CommandDigest  string          `json:"command_digest"`
-	ModelIdentity  string          `json:"model_identity"`
-	Mode           string          `json:"mode"`
-	AdapterVersion string          `json:"adapter_version"`
-}
-type Selection struct {
-	ID          string          `json:"id"`
-	Observation string          `json:"observation"`
-	Summary     string          `json:"summary"`
-	Citations   []string        `json:"citations"`
-	Batch       json.RawMessage `json:"batch,omitempty"`
-	Destination string          `json:"destination,omitempty"`
-	Receipt     json.RawMessage `json:"receipt,omitempty"`
-	Assessment  string          `json:"assessment"`
-	Unit        string          `json:"unit"`
-	Connect     string          `json:"connect,omitempty"`
-	Association json.RawMessage `json:"association,omitempty"`
-	Held        string          `json:"held,omitempty"`
-	Attempts    int             `json:"attempts,omitempty"`
-	RetryAt     int64           `json:"retry_at,omitempty"`
-}
-type Gap struct {
-	Source string `json:"source"`
-	Reason string `json:"reason"`
-}
-type State struct {
-	Version           int                    `json:"version"`
-	Sources           map[string]string      `json:"sources"`
-	Objects           map[string]ObjectState `json:"objects"`
-	Observations      []Observation          `json:"observations"`
-	Assessments       map[string]Assessment  `json:"assessments"`
-	Selections        []Selection            `json:"selections"`
-	Gaps              []Gap                  `json:"gaps"`
-	Units             []Unit                 `json:"units"`
-	UnitObservations  map[string]bool        `json:"unit_observations"`
-	StoreID           string                 `json:"store_id"`
-	CursorKey         string                 `json:"cursor_key"`
-	Omissions         map[string]int         `json:"omissions"`
-	ScanCursor        map[string]string      `json:"scan_cursor"`
-	SourceOffset      int                    `json:"source_offset"`
-	ScreenOffset      int                    `json:"screen_offset"`
-	ScreenFresh       bool                   `json:"screen_fresh"`
-	CollectionLimited map[string]bool        `json:"collection_limited"`
-	AdapterCheckpoint map[string]Checkpoint  `json:"adapter_checkpoint"`
-}
 type App struct {
 	Root       string
 	Config     Config
 	State      State
-	db         *database
+	db         *storage.Database
 	lock       *os.File
 	ConfigPath string
 	Clock      func() time.Time
@@ -274,7 +167,7 @@ func openApp(root string, c Config, writer bool) (*App, error) {
 			return nil, errors.New("invalid source identity or root")
 		}
 		seen[s.ID] = true
-		if s.Kind != "markdown" && s.Kind != "claude" && s.Kind != "codex" && readerFactories[s.Kind] == nil {
+		if !adapters.Supports(s.Kind) && readerFactories[s.Kind] == nil {
 			return nil, errors.New("unsupported adapter")
 		}
 		for _, other := range c.Sources[:i] {
@@ -308,7 +201,7 @@ func openApp(root string, c Config, writer bool) (*App, error) {
 		lock.Close()
 		lock = nil
 	}
-	db, err := openDB(filepath.Join(dir, "state.sqlite3"))
+	db, err := storage.Open(filepath.Join(dir, "state.sqlite3"))
 	if err != nil {
 		if lock != nil {
 			lock.Close()
@@ -317,7 +210,7 @@ func openApp(root string, c Config, writer bool) (*App, error) {
 	}
 	os.Chmod(filepath.Join(dir, "state.sqlite3"), 0600)
 	a := &App{Root: root, Config: c, db: db, lock: lock, State: State{Version: 2, Sources: map[string]string{}, Objects: map[string]ObjectState{}, Assessments: map[string]Assessment{}}}
-	if err = db.load(&a.State); err != nil {
+	if err = db.Load(&a.State); err != nil {
 		a.Close()
 		return nil, err
 	}
@@ -338,7 +231,7 @@ func openApp(root string, c Config, writer bool) (*App, error) {
 				a.Close()
 				return nil, errors.New("store busy during initialization")
 			}
-			if err = db.load(&a.State); err != nil {
+			if err = db.Load(&a.State); err != nil {
 				initLock.Close()
 				a.Close()
 				return nil, err
@@ -374,7 +267,7 @@ func openApp(root string, c Config, writer bool) (*App, error) {
 }
 func (a *App) Close() {
 	if a.db != nil {
-		a.db.close()
+		a.db.Close()
 		a.db = nil
 	}
 	if a.lock != nil {
@@ -382,7 +275,7 @@ func (a *App) Close() {
 		a.lock = nil
 	}
 }
-func (a *App) save() error { return a.db.save(&a.State) }
+func (a *App) save() error { return a.db.Save(&a.State) }
 func (a *App) source(id string) (Source, bool) {
 	for _, s := range a.Config.Sources {
 		if s.ID == id {
@@ -415,7 +308,8 @@ func (a *App) eligible(o Observation) bool {
 	if !ok {
 		return false
 	}
-	if (source.Kind == "claude" || source.Kind == "codex") && !o.LocationKnown && len(a.Config.ExcludePaths) > 0 {
+	adapter, fileSource := adapters.Lookup(source.Kind)
+	if fileSource && adapter.Traits().RequiresLocation && !o.LocationKnown && len(a.Config.ExcludePaths) > 0 {
 		return false
 	}
 	if a.State.Objects[o.Object].Denied {

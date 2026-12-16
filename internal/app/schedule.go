@@ -1,4 +1,4 @@
-package main
+package app
 
 // Alternate backlog and newly observed objects while keeping each object's order.
 func (a *App) screeningOrder() []int {

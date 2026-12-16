@@ -45,10 +45,23 @@ runner. Denial blocks work; it cannot count as a successful relevance skip.
 
 ## Modules and storage
 
-Suggested Go packages: `collection`, `sources`, `normalization`, `screening`,
-`llm`, `delivery`, `evidence`, `policy`, `store`, `runner`. Only the LLM adapter
-launches inference; only delivery launches Cortex. The runner allocates budgets
-rather than making semantic decisions.
+Go implementation packages live under `internal/`. Source-specific acquisition
+files live in `internal/adapters/claude.go`, `codex.go`, and `markdown.go`, with
+shared contracts and an explicit registry in that package. The collector lives
+in `internal/collection`, not in the adapter implementations. Add a source by
+adding its implementation/tests and one registry entry; core collection must not
+switch on source names.
+
+The current organized prototype also separates `internal/model`,
+`internal/storage`, `internal/policy`, and `internal/app`, with a thin root
+`main.go`. This is an implemented layout, not an implemented revision-2
+pipeline. See the [package guide](../packages.md) for the current dependency
+graph.
+
+Revision 2 additionally needs `internal/normalization`, `internal/screening`,
+`internal/llm`, `internal/delivery`, `internal/evidence`, and `internal/runner`.
+Only the LLM adapter launches inference; only delivery launches Cortex. The
+runner allocates budgets rather than making semantic decisions.
 
 Indexed SQLite rows represent sources/checkpoints, raw evidence, coverage,
 normalized blocks/documents/relations, jobs/attempts, assessments, selections,

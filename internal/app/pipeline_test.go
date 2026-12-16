@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ func fixture(t *testing.T) (*App, string) {
 	if err := os.Mkdir(input, 0700); err != nil {
 		t.Fatal(err)
 	}
-	a, err := Open(filepath.Join(root, "data"), Config{Sources: []Source{{ID: "notes", Kind: "markdown", Root: input, Screen: true, Deliver: true}}, Screener: []string{"/usr/bin/python3", "testdata/screener.py"}, Mode: "local", Criteria: "Select commitments", Cortex: "akasha-cortex"})
+	a, err := Open(filepath.Join(root, "data"), Config{Sources: []Source{{ID: "notes", Kind: "markdown", Root: input, Screen: true, Deliver: true}}, Screener: []string{"/usr/bin/python3", "../../testdata/screener.py"}, Mode: "local", Criteria: "Select commitments", Cortex: "akasha-cortex"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestSessionAdaptersKeepCallsAndOutputs(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, p := fixture(t)
 			a.Config.Sources[0].Kind = kind
-			data, err := os.ReadFile("testdata/" + kind + ".jsonl")
+			data, err := os.ReadFile("../../testdata/" + kind + ".jsonl")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -163,7 +163,7 @@ func TestReceiptMustMatchPreparedKey(t *testing.T) {
 func TestToolExclusionPropagatesToHistoricalResult(t *testing.T) {
 	a, p := fixture(t)
 	a.Config.Sources[0].Kind = "claude"
-	data, err := os.ReadFile("testdata/claude.jsonl")
+	data, err := os.ReadFile("../../testdata/claude.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestSessionExclusionChecksWholePrefix(t *testing.T) {
 	a.Config.Sources[0].Kind = "claude"
 	denied := filepath.Join(p, "restricted")
 	a.Config.ExcludePaths = []string{denied}
-	data, err := os.ReadFile("testdata/claude.jsonl")
+	data, err := os.ReadFile("../../testdata/claude.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}

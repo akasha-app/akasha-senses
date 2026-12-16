@@ -1,12 +1,11 @@
-package main
+package policy
 
 import (
 	"encoding/json"
 	"path/filepath"
-	"strings"
 )
 
-func canonicalPath(path string) string {
+func Canonical(path string) string {
 	path = filepath.Clean(path)
 	current := path
 	var suffix []string
@@ -27,7 +26,7 @@ func canonicalPath(path string) string {
 	}
 }
 
-func relativePolicyPaths(text string, roots []string) []string {
+func RelativePaths(text string, roots []string) []string {
 	var v any
 	if json.Unmarshal([]byte(text), &v) != nil {
 		return nil
@@ -59,49 +58,29 @@ func relativePolicyPaths(text string, roots []string) []string {
 	visit(v, "")
 	return out
 }
-func (a *App) excludedLiteral(text string) bool {
-	for _, needle := range a.Config.ExcludeText {
-		if needle != "" && strings.Contains(text, needle) {
-			return true
-		}
+func Paths(raw json.RawMessage) []string {
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		return nil
 	}
-	for _, path := range a.Config.ExcludePaths {
-		if strings.Contains(text, path) || strings.Contains(text, canonicalPath(path)) {
-			return true
-		}
-	}
-	var v any
-	if json.Unmarshal([]byte(text), &v) != nil {
-		return false
-	}
-	var denied func(any) bool
-	denied = func(v any) bool {
+	var out []string
+	var visit func(any)
+	visit = func(v any) {
 		switch x := v.(type) {
 		case string:
-			for _, needle := range a.Config.ExcludeText {
-				if needle != "" && strings.Contains(x, needle) {
-					return true
-				}
-			}
-			for _, p := range a.Config.ExcludePaths {
-				if strings.Contains(x, p) || strings.Contains(x, canonicalPath(p)) {
-					return true
-				}
+			if filepath.IsAbs(x) {
+				out = append(out, x)
 			}
 		case map[string]any:
 			for _, v := range x {
-				if denied(v) {
-					return true
-				}
+				visit(v)
 			}
 		case []any:
 			for _, v := range x {
-				if denied(v) {
-					return true
-				}
+				visit(v)
 			}
 		}
-		return false
 	}
-	return denied(v)
+	visit(value)
+	return out
 }

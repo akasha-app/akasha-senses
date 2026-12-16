@@ -6,10 +6,11 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from artifact import verify_cortex, source_digest
+from artifact import verify_cortex, source_digest, source_files
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cortex", required=True)
+parser.add_argument("--output", default="evaluation/contracts.json")
 args = parser.parse_args()
 provenance = verify_cortex(args.cortex)
 source_before = source_digest()
@@ -21,7 +22,7 @@ def check(arguments):
         print(result.stdout, result.stderr)
         raise SystemExit(f"failed: {arguments[0]}")
     return result
-formatted = check(["gofmt", "-l", *map(str, sorted(Path(".").glob("*.go")))])
+formatted = check(["gofmt", "-l", *[str(path) for path in source_files() if path.suffix == ".go"]])
 if formatted.stdout.strip():
     raise SystemExit("Go files require formatting")
 result = check(["go", "test", "-json", "-race", "-count=1", "./..."])
@@ -36,5 +37,5 @@ report = dict(race=True, formatting=True, vet=True, quality_checker_adversarial_
               tests_passed=passed, tests_failed=failed, all_passed=not failed, source_sha256=source_before,
               senses_binary_sha256=binary_before,
               go_version=check(["go", "version"]).stdout.strip(), cortex=provenance)
-Path("evaluation/contracts.json").write_text(json.dumps(report, indent=2)+"\n")
+Path(args.output).write_text(json.dumps(report, indent=2)+"\n")
 print(json.dumps(report, indent=2))

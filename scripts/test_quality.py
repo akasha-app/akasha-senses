@@ -1,10 +1,31 @@
 import unittest
 from quality import semantic_checks
-from artifact import verify_cortex
+from artifact import verify_cortex, source_digest
 import tempfile
 from pathlib import Path
+import os
 
 class QualityTests(unittest.TestCase):
+    def test_source_digest_tracks_nested_go_packages_and_paths(self):
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "go.mod").write_text("module example.test/senses\n")
+            package = root / "internal" / "adapters"
+            package.mkdir(parents=True)
+            source = package / "codex.go"
+            source.write_text("package adapters\n")
+            try:
+                os.chdir(root)
+                before = source_digest()
+                source.write_text("package adapters\n// Decoder changed.\n")
+                changed = source_digest()
+                self.assertNotEqual(before, changed)
+                source.rename(package / "claude.go")
+                self.assertNotEqual(changed, source_digest())
+            finally:
+                os.chdir(previous)
+
     def test_rejects_reversed_counts_and_human_signoff(self):
         case = dict(id="tool-result", anchors=[["juniper"], ["18"], ["2"]])
         self.assertEqual(semantic_checks(case, "Juniper automated tool report: 18 passed, 2 failed; not a release approval."), (True, True))

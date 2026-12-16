@@ -1,4 +1,4 @@
-package main
+package app
 
 func (a *App) status(pending, delivered, held int) map[string]any {
 	sources := map[string]map[string]int{}

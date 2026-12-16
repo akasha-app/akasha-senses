@@ -3,9 +3,17 @@ import hashlib
 import json
 from pathlib import Path
 
+def source_files():
+    paths = [*Path(".").glob("*.go"), Path("go.mod"), *Path("scripts").glob("*.py")]
+    for folder in ("internal", "cmd"):
+        paths.extend(Path(folder).rglob("*.go"))
+    if Path("go.sum").exists():
+        paths.append(Path("go.sum"))
+    return sorted(paths)
+
 def source_digest():
     source = hashlib.sha256()
-    for path in sorted([*Path(".").glob("*.go"), Path("go.mod"), *Path("scripts").glob("*.py")]):
+    for path in source_files():
         source.update(str(path).encode() + b"\0" + path.read_bytes() + b"\0")
     return source.hexdigest()
 

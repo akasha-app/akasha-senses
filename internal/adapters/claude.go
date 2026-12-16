@@ -1,4 +1,27 @@
-package main
+package adapters
+
+import "encoding/json"
+
+type claudeAdapter struct{ sessionAdapter }
+
+func (claudeAdapter) Process(a *Context, s Source, object, path string, b []byte) {
+	a.session(s, object, path, b, decodeClaude, true)
+}
+func decodeClaude(r nativeRecord, _ *sessionInfo) decodedRecord {
+	if claudeMetadata[r.Type] {
+		return decodedRecord{Skip: true, Omission: "metadata"}
+	}
+	if r.Type != "user" && r.Type != "assistant" {
+		return decodedRecord{Gap: "unsupported session record"}
+	}
+	var m nativeMessage
+	if json.Unmarshal(r.Message, &m) != nil {
+		return decodedRecord{Gap: "malformed message", Fatal: true}
+	}
+	m.Type = "message"
+	m.UserActor = "user-envelope"
+	return decodedRecord{Message: m}
+}
 
 // These records are metadata or mirrors, not primary conversation evidence.
 // Unknown records still produce a coverage gap; this is a versioned allowlist.

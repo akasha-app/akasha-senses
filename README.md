@@ -19,6 +19,9 @@ Start with the [concept](docs/concept.md), [target specification](docs/spec.md),
 
 ## Historical prototype
 
+The Go code is organized under `internal/`, with source adapters in separate
+files and a thin root executable. See the [package guide](docs/packages.md).
+
 The [prototype configuration](docs/experiments/prototype-configuration.md),
 [native coverage](docs/native-formats.md), and
 [acceptance evidence](docs/experiments/acceptance.md) describe revision 1 only.

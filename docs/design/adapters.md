@@ -66,6 +66,17 @@ tree. Pattern matching is not a universal secret detector.
 
 ## Registration and tests
 
+Keep Go source-specific implementations in `internal/adapters/claude.go`,
+`codex.go`, `markdown.go`, and future source files, with source-specific tests.
+Shared interfaces and the explicit registration table have their own files.
+Collection orchestration lives in `internal/collection`; the root executable
+does not contain parsers. Format-specific normalization implementations will
+live under `internal/normalization` separately from acquisition.
+
+The current prototype now follows this physical layout, but its adapter
+`Context` still exposes the old observation/admission state. That compatibility
+boundary must be replaced by the raw-data contract when implementing revision 2.
+
 A source registration binds acquisition factory, policy inspector and
 normalization strategy. Parsers may be shared; state ownership is not. No
 adapter invokes inference, constructs Cortex batches or marks screening done.

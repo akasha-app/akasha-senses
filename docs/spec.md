@@ -128,7 +128,9 @@ fixtures establish mechanics, not daily usefulness. Real-data evaluation follows
 configured data permissions and actual operator authorization; synthetic-only
 evaluation is not a product restriction.
 
-The existing Go/SQLite prototype is unchanged and incompatible with this design.
-Old assessments/direct-add deliveries cannot be relabeled revision 2. GUI,
-multi-device sync, action execution and secure erasure remain out of scope.
-Capacity, latency, relevance quality and provider cost require measurement.
+The existing Go/SQLite prototype preserves revision-1 behavior and is
+incompatible with this target design, although its packages have been organized
+under `internal/`. Old assessments/direct-add deliveries cannot be relabeled
+revision 2. GUI, multi-device sync, action execution and secure erasure remain
+out of scope. Capacity, latency, relevance quality and provider cost require
+measurement.

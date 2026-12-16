@@ -1,4 +1,4 @@
-package main
+package storage
 
 /*
 #cgo LDFLAGS: -lsqlite3
@@ -17,24 +17,24 @@ import (
 )
 
 // The experiment stores one atomic state document. Indexed tables are deferred.
-type database struct{ handle *C.sqlite3 }
+type Database struct{ handle *C.sqlite3 }
 
-func openDB(path string) (*database, error) {
+func Open(path string) (*Database, error) {
 	p := C.CString(path)
 	defer C.free(unsafe.Pointer(p))
-	d := &database{}
+	d := &Database{}
 	if C.sqlite3_open(p, &d.handle) != C.SQLITE_OK {
-		d.close()
+		d.Close()
 		return nil, errors.New("cannot open state database")
 	}
 	if err := d.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)"); err != nil {
-		d.close()
+		d.Close()
 		return nil, err
 	}
 	return d, nil
 }
 
-func (d *database) exec(sql string) error {
+func (d *Database) exec(sql string) error {
 	s := C.CString(sql)
 	defer C.free(unsafe.Pointer(s))
 	if C.sqlite3_exec(d.handle, s, nil, nil, nil) != C.SQLITE_OK {
@@ -42,7 +42,7 @@ func (d *database) exec(sql string) error {
 	}
 	return nil
 }
-func (d *database) statement(sql string) (*C.sqlite3_stmt, error) {
+func (d *Database) statement(sql string) (*C.sqlite3_stmt, error) {
 	s := C.CString(sql)
 	defer C.free(unsafe.Pointer(s))
 	var st *C.sqlite3_stmt
@@ -51,7 +51,7 @@ func (d *database) statement(sql string) (*C.sqlite3_stmt, error) {
 	}
 	return st, nil
 }
-func (d *database) load(state *State) error {
+func (d *Database) Load(state any) error {
 	s, err := d.statement("SELECT body FROM state WHERE id=1")
 	if err != nil {
 		return err
@@ -67,7 +67,7 @@ func (d *database) load(state *State) error {
 		return errors.New("state database read failed")
 	}
 }
-func (d *database) save(state *State) error {
+func (d *Database) Save(state any) error {
 	b, err := json.Marshal(state)
 	if err != nil {
 		return err
@@ -84,7 +84,7 @@ func (d *database) save(state *State) error {
 	}
 	return nil
 }
-func (d *database) close() {
+func (d *Database) Close() {
 	if d.handle != nil {
 		C.sqlite3_close(d.handle)
 		d.handle = nil

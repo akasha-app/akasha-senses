@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"os"
@@ -70,7 +70,7 @@ func TestNativeFixtureMappingsExactly(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, p := fixture(t)
 			a.Config.Sources[0].Kind = kind
-			data, _ := os.ReadFile("testdata/" + kind + ".jsonl")
+			data, _ := os.ReadFile("../../testdata/" + kind + ".jsonl")
 			os.WriteFile(filepath.Join(p, "session.jsonl"), []byte(strings.ReplaceAll(string(data), "/synthetic/project", p)), 0600)
 			if err := a.Collect(); err != nil {
 				t.Fatal(err)
