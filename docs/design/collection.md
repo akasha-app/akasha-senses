@@ -55,13 +55,14 @@ cannot establish deletion.
    records each confirmed receipt. A failed delivery leaves collection
    and screening available. Keep historical evidence after delivery.
 
-An external runner can invoke collect, screen and deliver in sequence.
-No running Mind session or dream pass is required.
+An external runner can invoke **run** for one bounded pass through
+collect, screen and deliver. The same stages can run independently.
+No running Mind session or dream pass is required. **status** reports
+coverage, backlogs and failures without returning evidence.
 
-Start with one logical inbox consumer. Store a screening run's input IDs,
-policy version and model identity. Retrying a failed unit must preserve
-successful units. An explicit rescreen produces a separate assessment.
-Do not silently enqueue the same selection twice.
+See [running and recovering a pass](processing.md) for checkpoints,
+reassessment and delivery. See [screening](screening.md) for model input
+and output.
 
 ## Observation and coverage
 
@@ -69,6 +70,20 @@ Give each observation an opaque ID and a position within its source.
 Keep source time when known, observation time, adapter version and event
 kind separately. Repeated identical messages at distinct positions matter.
 Treat missing time, parentage, authorship or tool status as unknown.
+
+The initial adapters target the following evidence. A versioned fixture
+suite must demonstrate each mapping before the adapter claims coverage.
+
+| Adapter | Primary representation | Ambiguity to retain |
+| --- | --- | --- |
+| Claude Code | Message text and tool-use and tool-result blocks, paired by tool-use ID | A result inside a user envelope is tool output. Compaction summaries and side branches have their own provenance. |
+| Codex | Session and turn metadata plus response items for messages, calls and outputs, paired by call ID | A second event stream can repeat a response. A user-role envelope can contain injected instructions. |
+| Markdown | Regular UTF-8 Markdown files under selected roots, including nested directories | File metadata cannot establish when the described event happened. |
+
+Keep interaction mode and parentage separate. An automated run can also
+be a child. Preserve links to unknown parents without importing their
+content. Unsupported payloads get a coverage reason. Do not reconstruct
+missing arguments, outputs or private reasoning from surrounding text.
 
 - **Sessions.** Read complete records through a fixed scan boundary. Leave
   an unfinished tail for the next scan. Use one representation per logical
@@ -95,7 +110,7 @@ directories before emitting any part of a session. Remember an exclusion
 across restarts and directory changes. With directory exclusions active,
 hold sessions whose location cannot be established. Recheck policy before
 reads, screening and delivery. A newly excluded session blocks access to
-earlier observations and cancels pending work. Previously delivered copies
+earlier observations and stops pending work. Previously delivered copies
 cannot be recalled. Blocking access alone does not erase stored data.
 
 Apply configured path, tool and content rules locally before persistence,
@@ -104,23 +119,14 @@ its corresponding result. Hold ambiguous results until eligibility is known.
 Matching a few secret patterns cannot guarantee that a transcript is safe
 to transmit.
 
-Send one bounded JSON request on stdin. Include the selection criteria,
-permitted passages with opaque IDs and enough context to distinguish
-quoted text from the speaker. Expect one JSON response on stdout with
-a list of short summaries, each citing one or more supplied passage IDs.
-Resolve citations against the stored revision, even after the source
-changes. An empty list is a successful skip. Reject unknown references,
-oversized output and failed exits. Keep stderr out of the inbox.
-
 Prefer a local screener. Remote screening requires explicit permission for
 the source and content categories, with no fallback from local failure to
 remote processing. Keep credentials in the configured provider or collector.
 Pass only permitted content to a tool-free classifier. Treat input as
-untrusted data. Validate returned references against the supplied group.
-A timeout or malformed answer leaves work pending. Collection and local
-reads remain usable without a model. The configured executable is trusted
-code. Standard streams alone do not restrict its filesystem or network
-access. Never take the executable or its arguments from observed text.
+untrusted data. Collection and local reads remain usable without a model.
+The configured executable is trusted code. Standard streams alone do not
+restrict its filesystem or network access. Never take the executable or
+its arguments from observed text.
 
 ## Handoff to the current Cortex CLI
 
@@ -128,22 +134,17 @@ The [Cortex memory contract](https://github.com/akasha-app/akasha-cortex/blob/ma
 has no inbox reader. Senses owns the inbox and acts as the Cortex caller.
 It never opens the Cortex store.
 
-Admit a selection only when the configured policy permits delivery of all
-cited passages and their revisions remain available. Recheck before each
-attempt. If a passage becomes ineligible, withhold the entire selection.
-Do not let a model supply operations, keys or permissions.
+Admit a selection only when policy permits delivery of material derived
+from every passage in the request. A summary can reveal uncited context.
+Recheck before each attempt. If a passage becomes ineligible, withhold
+the entire selection. Keep operations, keys and permissions under Senses'
+control.
 
 Senses builds one immutable `add` batch per selection. Mark the text as
 an observation summary and preserve attribution, available source time
 and uncertainty. An opaque `source` reference resolves in Senses to the
 exact passages and screening record. A valid citation establishes where
 to check a claim. It cannot establish that the summary is accurate.
-
-Persist the exact batch, stable memory ID and unique `senses:` key before
-the first attempt. A matching receipt with `applied:true` or `applied:false`
-completes delivery. After a missing or invalid receipt, retry the same
-batch without calling the model again. Stop on `source_changed` and surface
-the conflict. Never generate a replacement key to bypass it.
 
 Markdown follows the same observation path. A later edit or removal can
 produce new evidence. It cannot rewrite or retire an earlier memory.
