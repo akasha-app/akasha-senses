@@ -1,110 +1,134 @@
-# Senses v1 contract
+# Senses target specification — revision 2
 
-This document fixes the externally observable decisions for the first release.
-The design documents explain the invariants. Implementation coverage and
-experiment evidence are tracked separately; specification completion does not
-mean the experimental implementation is a production release.
+Status: target design, not implemented. This supersedes the earlier
+summary-per-observation prototype contract. Existing experiments do not
+establish compliance with this revision.
+[Implementation status](implementation-status.md) separates design from runtime
+facts.
 
-## Completion gates
+## Responsibilities
 
-Specification and experiments are complete only when all of these have evidence:
+Senses collects raw activity through adapters, normalizes it into contextual
+documents, owns bulk screening, and coordinates Cortex ingestion. Mind owns
+action decisions. Cortex owns fragmentation, memory identities, storage,
+associations and recall. Senses does not implement a parallel fragmenter or
+require an external executable to own selection.
 
-| Gate | Required evidence |
-| --- | --- |
-| C1 Native collection | Recorded-format fixtures, exact expected events, attribution, calls/results, lineage, incremental append, rewrite, truncation, malformed input, excluded paths/tools/content |
-| C2 Local provenance | Immutable revisions, no duplicate replay, A/B/A, removals, incomplete enumeration, unavailable roots, source scope stability |
-| C3 Contextual screening | Conversation and document context, changed/removed passages, UTF-8 bounded requests, valid citations and successful skips, failure/retry and reassessment |
-| C4 Permission boundary | No excluded content in store/model input, full-input permission recheck, tool-result dependencies, local default and explicit remote source/category grants |
-| C5 Durable handoff | Pinned Cortex commit and binary digest, real receipts, response loss and process restart, conflict hold, unchanged replay, destination stability |
-| C6 Useful retrieval | A labeled multi-turn corpus with distractors, proposals, corrections, automated/tool evidence and uncertainty; real-model selection and summary checks; recall and immutable evidence recovery |
-| C7 Operations | Independent stages, bounded work, nonblocking unrelated objects, opaque fixed-window read cursors, status without content, one writer and concurrent readers |
-| C8 Review | Substantive independent review, no unresolved correctness or security findings; reproduction commands and machine-readable results |
+Initial sources are explicitly configured local Claude Code sessions, Codex
+sessions and Markdown directories, including unattended and child runs. The
+first scan covers available history; subsequent scans cover changes. Partial
+coverage must never be reported as complete.
 
-Experiments use generated names and facts in actual native record envelopes.
-Local inspection may establish envelope compatibility with installed clients;
-no personal transcript text may enter the remote evaluation. Performance data
-must state corpus size and cannot be extrapolated into a production guarantee.
+## Data contracts
 
-## CLI and configuration
+| Boundary            | Required content                                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Raw record          | Source/scope, native occurrence/revision and position, original permitted bytes, observed time, available source time, acquisition version   |
+| Normalized document | Versioned schema, ordered evidence blocks with immutable raw-span references, recorded roles/relations, targets, context and completeness    |
+| Assessment          | Frozen target/context references, policy/model/normalizer versions, one keep/drop/defer outcome per target, support IDs, reason and attempts |
+| Publication         | Immutable selected Markdown plus manifest mapping evidence and decisions to a stable canonical file                                          |
+| Delivery            | Frozen Cortex batch/key, binary digest, destination, receipt and final association result                                                    |
 
-Commands are `collect`, `screen`, `rescreen`, `deliver`, `retry`, `run`, `read`, `inbox`
-and `status`. Every command accepts `--config FILE`. Options require two
-hyphens and separate values. Unknown/repeated options fail. All output is JSON;
-diagnostics contain stage, opaque ID and bounded reason codes, never evidence.
-`retry --selection ID` explicitly clears retry/repair holds while preserving the
-exact prepared payload, destination, key and connection policy. It sends nothing.
-Changes to execution mode, executable, criteria or model identity during an
-invocation require restarting the command. They never relabel an already
-configured remote executable as local.
+Occurrence identity is not text identity. Same native identity/same bytes
+deduplicates; different bytes under an immutable identity conflict. Genuine
+edits, including A/B/A, have distinct revisions. A new decoder version creates a
+new derived view without rewriting raw evidence or old assessments.
 
-`AKASHA_DATA` is an absolute nonempty root; its default is
-`~/.local/share/akasha`. Data lives in private `senses/` and `cortex/` directories.
-Senses opens only its store and invokes Cortex through stdin/stdout.
+Normalization includes context assembly, not relevance judgment. It preserves
+language, recorded roles, chronology, calls/results, prior document text and
+uncertainty. It does not summarize, infer human approval or guess missing
+authorship. Context can be incomplete or blocked; those states are explicit.
 
-Source IDs are nonblank stable identifiers. Source kind and canonical root are
-immutable for an ID. Each source declares collection scope, screening enablement,
-delivery enablement and permitted remote content categories independently.
-Credentials are not configuration evidence. Path, tool and literal-content
-denials run locally; they are not a claim to detect every secret.
+## Senses owns screening
 
-The external command is a configured argument vector, directly executed without
-a shell. It declares mode (`local` or `remote`), model identity and criteria.
-Remote mode needs explicit source grants for every supplied category. There is
-no remote fallback. Screening records the command fingerprint, criteria digest,
-adapter version, exact request passages and complete response.
-An explicit denial of a purported agreement is a material correction. Preserve
-the denial; an unadopted suggestion without a correction or outcome is skipped.
-The default screening policy preserves the target's language and searchable
-proper names/key terms. It does not translate them arbitrarily. Latin identifiers
-remain separated from Japanese text so original-language lexical queries work.
+The screening engine owns persistent backlog enumeration, rules, contextual
+batch construction, model prompts and contracts, response validation, decisions,
+worker scheduling, budgets, retries, caching, reassessment and selection
+manifests. The LLM adapter performs one bounded inference invocation and returns
+usage. It cannot discover sources, edit progress, choose policy or invoke
+Cortex.
 
-## Units, replay and reads
+Rules may keep/drop known cases without inference. Semantic criteria route
+remaining targets to the model. The reference inference choice remains Codex CLI
+`gpt-6-luna`, reasoning `low`; the old wrapper is not assumed compatible. LLM
+output references supplied IDs with keep/drop/defer and support IDs. It does not
+generate the text stored as memory.
 
-One observation is an immutable permitted occurrence. A passage is an immutable
-span of an observation. A target passage belongs to one unit; context may repeat.
-Related session events are grouped in source order. A later tool result may use
-the earlier call as context. Markdown initial passages preserve heading context;
-later revisions target changes and represent removals explicitly as prior text.
-Split oversized text on UTF-8 boundaries and preserve part/parts and exact spans.
-The reference implementation uses one target passage, four preceding observations
-and a matching call when available; Markdown uses neighbors and old/new context.
-Optional context is fitted by whole passages and omissions are recorded. Model
-input includes known source timestamps and never synthesizes missing time.
+Selection is not limited to promises or decisions. A proposal, question or tool
+report may supply necessary context without proving a human commitment. Required
+unavailable context produces defer, not drop. Failures are not skips.
 
-Units freeze before invoking a model. A new model or criteria never silently
-replaces completed assessments. `rescreen` creates a comparison assessment;
-it may replace active selections only before any delivery attempt for that unit.
-After an attempt, comparisons cannot produce a second addition automatically.
+Bulk work uses indexed queues, bounded contextual windows, batching, fair
+scheduling and backpressure. Neither full-history memory loading nor one model
+call per raw message is the architecture. The
+[screening design](design/screening.md) defines the ownership and
+request/response invariants.
 
-`read --source REFERENCE` resolves the frozen assessment and cited passages after
-checking all request dependencies. It never substitutes the live file.
-Incremental reads bind a cursor to a store and a frozen upper commit position.
-New evidence, including late discoveries, appears in the next window. Access is
-filtered on each page; filtering does not stall progress or grant access.
+## Cortex handoff
 
-## Delivery and association policy
+Senses deterministically renders retained targets and required support in
+Markdown. Original language, source terms, roles, time and evidence references
+remain. Wrappers describe observations, not verified truth. No LLM paraphrase is
+required. Cortex `fragment` alone creates memory fragments and order links.
 
-Freeze one immutable keyed `add` per selection before invocation. Reuse the
-same key, memory ID, payload, destination and connection policy on retry.
-The default is lexical initialization on the pinned Cortex version that supports
-immutable keyed additions; `none` is an explicit choice. A keyed receipt and a
-successful final association report are separate milestones. Never claim a
-final association pass from a batch receipt alone. Replayed additions cannot
-retroactively opt into initialization. A final pass with no candidates is valid.
+Each publication is a new immutable historical document with a durable canonical
+file path; stdin content identity is not used. Later observations do not rewrite
+earlier publications. Freeze the exact fragment output before invoking mutate.
+Check both processes, the matching document receipt and the separate final
+association report. Default initialization is lexical; no candidates is valid.
 
-Unknown outcomes retry the frozen operation with capped budgets. Definitive
-`source_changed`, ID conflicts and invalid requests hold for repair and never
-get replacement keys. Revoked permission stops retries even for unknown outcomes.
-Replacing the destination database invalidates cross-store deduplication; no
-protocol can recall a previously disclosed summary.
+Retries reuse the exact batch. Unknown outcomes never authorize a replacement
+key. Source conflicts and destination/binary changes hold unfinished work. No
+source edit, removal or changed screening policy automatically retires an
+existing Cortex memory. Cortex supports mutable Markdown imports, but this
+pipeline deliberately uses immutable historical publications. See
+[delivery and recovery](design/processing.md).
 
-## Product boundary
+## Policy across stages
 
-Mind decides how to act. Cortex stores and relates observations. Archive manages
-human records. Senses neither runs a dream nor synchronizes whole documents into
-Cortex's Markdown import namespace. A model summary is an attributed claim, not
-proof that a person read a result or made a decision.
+Exclusions apply before persisting raw content. Policy inspection may decode
+ephemeral bytes to check paths, host roles and tool dependencies. It does not
+persist denied bodies. Unknown policy dependencies are held. A denied tool call
+also denies its result. Host instructions and private reasoning are not ordinary
+speech. Unsupported primary records create coverage gaps, not invented
+observations.
 
-Production packaging, deployment, a GUI, multi-device storage, secure erasure and
-provider-specific cost guarantees are outside this specification-and-experiment
-milestone. Its completion requires the gates above, not those release activities.
+Collection, model use and Cortex admission have separately configured
+permissions. Check all model input, including context, before inference, after
+response, before export and before delivery. Remote mode requires
+source/category grants. There is no remote fallback and no per-item approval in
+configured operation. Unreadable policy blocks affected work. A CLI executable
+is trusted code, not an operating-system isolation boundary. Exclusion does not
+retract disclosures or guarantee secure erasure.
+
+## Execution and storage
+
+Target stages are `collect`, `normalize`, `screen`, `export`, `ingest`. `run`
+performs one bounded pass; `plan` estimates work without inference, `status`
+reports progress, `read` resolves permitted evidence and `rescreen` explicitly
+reassesses history. These target commands are not implemented CLI claims. Each
+stage is independently resumable.
+
+Use indexed SQLite data under `$AKASHA_DATA/senses`; only Cortex opens its
+store. Commit collection checkpoints, normalization views, assessments,
+publications and delivery milestones at their own boundaries. No transaction
+spans a model or Cortex process. Readers see committed snapshots.
+
+Status distinguishes raw, normalized, rule-decided, model-pending, kept,
+dropped, deferred, exported and delivered work from failed/held/retrying work.
+Report coverage, pending age, bytes and budget stops per source. Counts do not
+prove usefulness. Diagnostics contain IDs/reasons, not evidence or credentials.
+
+## Validation and limits
+
+The [acceptance plan](experiments/redesign-acceptance.md) requires contract
+fixtures, bulk-screening measurements, actual Cortex fragment/replay tests and
+fixed-question retrieval comparisons on permitted actual activity. Synthetic
+fixtures establish mechanics, not daily usefulness. Real-data evaluation follows
+configured data permissions and actual operator authorization; synthetic-only
+evaluation is not a product restriction.
+
+The existing Go/SQLite prototype is unchanged and incompatible with this design.
+Old assessments/direct-add deliveries cannot be relabeled revision 2. GUI,
+multi-device sync, action execution and secure erasure remain out of scope.
+Capacity, latency, relevance quality and provider cost require measurement.

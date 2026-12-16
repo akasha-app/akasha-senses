@@ -1,5 +1,9 @@
 # Real development-log evaluation
 
+> Paused during the revision-2 redesign. The local baseline below is historical
+> preparation, not evidence for the [new architecture](../design/architecture.md).
+> No remote real-data inference was performed in this attempt.
+
 Status: local preparation and raw-search baseline complete. Remote screening and
 Cortex comparison are pending explicit approval to transmit the concrete payload.
 No real observations have been sent to the model by this experiment.

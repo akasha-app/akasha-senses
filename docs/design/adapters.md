@@ -1,87 +1,77 @@
-# Adding a source
+# Acquisition adapters — revision 2
 
-Internal boundary for [collection](collection.md). Start with
-built-in Go adapters. Multiple instances of an existing adapter need
-configuration only. A new format needs a package and one registration
-in the CLI. Adding a package requires rebuilding the binary.
-The reference experiment keeps local file discovery shared between its three
-decoders; `adapters.go` exercises the `Reader` boundary and atomic page admission
-with a non-file fixture. Moving each built-in decoder to its own package is a
-production organization task, not a different source protocol.
+Adapters supply raw data to the collector. Common contextual documents are
+produced by the [normalizer](normalization.md), not by an adapter that returns
+preselected observations.
 
-## What an adapter implements
+## Contract
 
-Register a stable kind and a factory. The factory validates its own
-configuration and returns a reader bound to a stable scope. Changing
-credentials for the same scope preserves progress. Rebinding a source ID
-to a different scope requires explicit migration or a new ID.
-
-```go
-type Reader interface {
-    Next(ctx context.Context, after Checkpoint, limit Budget) (Page, error)
-}
+```text
+Fetch(scope, committed_checkpoint, read_budget)
+  -> RawPage(records, coverage, next_checkpoint, more)
 ```
 
-The zero checkpoint starts history. Each call reads a bounded portion
-of one source. The adapter proposes progress and never commits it.
-The core supplies the last committed checkpoint on restart. A reader
-must be able to resume in a fresh process. The checkpoint is private,
-versioned adapter state. Resolve credentials separately.
+A raw record includes source-native occurrence/revision and object identities,
+native order/position, available source time, observed time and original bytes
+with envelope metadata/format version. These are acquisition facts.
 
-| Page field | Contract |
-| --- | --- |
-| Candidates | Ordered observations with enough provenance for local policy checks |
-| Gaps | Unsupported or missing coverage, with an opaque scope and reason |
-| Next | Position safe to commit with all accepted content and exclusion decisions |
-| More | Further work is available in this pass |
+The adapter owns I/O, discovery, credentials, native revision semantics and its
+versioned resume token. It proposes progress. The collector atomically commits
+permitted raw content, denial markers, coverage and checkpoint. An error leaves
+progress unchanged. Overlap on resume is legal; identical identity/bytes
+deduplicates, conflicting bytes hold. Empty pages may advance past explicit
+denials. `more=true` without progress is an adapter error.
 
-An error discards the page and leaves progress unchanged. A successful
-empty page may advance past excluded records. Reject a page that asks to
-continue without progress. A gap may advance only with a durable record of
-what was missed and how to revisit it. Never skip an unresolved exclusion
-check. If a decision spans pages, perform a metadata pass first or defer
-the affected scope. Do not stage prohibited bodies on disk.
+A source ID binds an immutable scope. Credential rotation preserves that scope.
+A different directory/account/feed needs a new ID or explicit migration.
+Changing a decoder can replay stored raw data without reacquiring it.
 
-## What crosses the boundary
+## Initial sources
 
-Each candidate supplies a stable occurrence identity within its source,
-an object identity, the observed change, optional source time and order,
-attribution, policy inputs and typed relationships. Include the allowed
-representation of the original and proposed target or context spans.
-These spans let each adapter preserve structure while the shared screener
-handles model limits. References must resolve to permitted revisions.
-Removal can carry metadata alone. Mark unavailable information explicitly.
+| Kind        | Raw acquisition                                             | Continuity                                     |
+| ----------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| Claude Code | Complete native JSONL records and session metadata          | Generation, file position and native UUIDs     |
+| Codex       | Complete native JSONL records and session metadata          | Generation, position and native event/call IDs |
+| Markdown    | Stable original UTF-8 revisions and observed removal events | Source scope, object path, revision sequence   |
 
-The core assigns opaque public IDs and observation time. It validates
-scope, applies exclusion policy and commits evidence, gaps and progress
-together. Repeated occurrence IDs with identical content are harmless.
-Different content under one occurrence ID is a conflict. A genuine edit
-needs a distinct occurrence even when it restores earlier text.
+An unfinished JSONL tail waits. A rewritten prefix records discontinuity and
+preserves unchanged occurrences before a new generation. A/B/A are three
+document revisions. Repeated unchanged scans add nothing. Deletion requires
+complete successful enumeration; unavailable roots and partial pages cannot
+delete anything. Renames are removal/addition unless native identity proves
+continuity. File mtime is not the described event's time.
 
-Adapters can narrow what is collected. They cannot grant access, call
-the screener, choose a Cortex operation or mark delivery complete. The
-core handles reads, scheduling, retries, screening and delivery uniformly.
-Unknown policy inputs block the affected content until support exists.
+Include unattended and child runs. Preserve known lineage, never infer it from
+equal text. Non-file feeds use the same contract with private native tokens.
 
-## Pressure test without files
+## Admission before persistence
 
-Consider a paginated change feed. Its scope identifies a collection,
-its checkpoint contains a continuation token and its occurrence IDs
-identify revisions. Pages can overlap. A repeated revision is ignored
-even after a restart. An expired token triggers a reported gap and
-reconciliation using stable IDs. Never equate token expiry with deletion.
-If the source can recover only current state, preserve the historical
-gap. This requires no path, byte offset or new delivery command.
+Raw acquisition does not grant permission to retain every byte. Scope exclusions
+run before opening sources where possible. Content/tool policy uses a
+side-effect-free inspector associated with the format decoder. It parses
+ephemeral bytes and recorded dependencies, not relevance.
 
-## Acceptance criteria
+Store only permitted raw payload spans and safe envelope metadata. A compound
+record containing a denied component cannot be retained whole. Preserve
+permitted components with native offsets and explicit gaps, or hold the compound
+record when safe separation is impossible. Unknown policy dependencies hold
+content without persisting its body. Minimal opaque progress/denial markers may
+remain.
 
-Run a common contract suite for every registration with synthetic data.
-Exercise initial history, a fresh reader after interruption, replay,
-overlap, exclusion, partial failure, empty pages and stable scope.
-Verify a permitted observation reaches the same screening request and
-Cortex delivery path without a branch on adapter kind. Keep native
-format fixtures and coverage claims with the adapter.
+Check all available session locations relevant to path exclusions before body
+admission. A denied tool call denies its result. An unmatched result waits for
+the call's policy outcome; irrecoverable absence becomes a coverage hold. Do not
+retain credentials or private reasoning. Skip symlinks and Akasha's own data
+tree. Pattern matching is not a universal secret detector.
 
-New permission semantics or evidence that cannot be represented as
-text with provenance may require extending the shared contract. Make
-that change explicit before enabling the source.
+## Registration and tests
+
+A source registration binds acquisition factory, policy inspector and
+normalization strategy. Parsers may be shared; state ownership is not. No
+adapter invokes inference, constructs Cortex batches or marks screening done.
+
+Contract fixtures cover initial history, fresh-process resume, overlapping
+pages, denial, partial failure, empty progress, scope conflicts, rewrites and
+incomplete enumeration. A non-file feed must reach the same
+normalization/screening/export path without source-kind branches in those
+engines.

@@ -1,7 +1,11 @@
 # Senses specification and experiment acceptance
 
-This is the current acceptance record. The earlier `vertical-slice.md` describes
-the initial connection smoke test, not the current implementation. Specification
+> Historical revision-1 acceptance only. The [revision-2 target](../spec.md)
+> replaces this architecture and is not implemented or validated by these results.
+> Use the [new acceptance plan](redesign-acceptance.md) for the revised design.
+
+This is the prototype acceptance record. The earlier `vertical-slice.md` describes
+the initial connection smoke test, not the final prototype. Specification
 completion means the bounded v1 contract is decided and its experiment gates have
 evidence. It does not mean a production deployment or universally reliable memory.
 

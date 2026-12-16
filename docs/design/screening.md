@@ -1,124 +1,205 @@
-# Screening observations
+# Owned bulk screening — revision 2
 
-External command contract for [Senses v1](../spec.md).
-The command classifies supplied text. Senses controls which text leaves
-the store and which selections may enter Cortex.
-The reference external command is `scripts/codex-screener.py`, using Codex CLI
-`gpt-6-luna` with `low` reasoning. Other configured classifiers implement the same
-JSON contract. The optional legacy Claude wrapper is not the reference default.
-The Codex adapter also restricts generated summary scripts when every supplied
-passage lacks CJK/Hangul characters. It adds a response-schema pattern and checks
-the returned summary before emitting it. Japanese evidence remains supported.
-This is a specific original-script safeguard, not a general language/meaning
-verifier. Failed responses remain unfinished work under the normal retry rules.
+Screening is Senses' core function. Its input is the
+[normalized contextual document](normalization.md), not source-native JSONL. The
+LLM adapter implements inference. Senses owns everything that turns a backlog
+into persistent keep/drop/defer decisions.
 
-## Selection policy
+## Decision unit
 
-Start with changes in circumstances, commitments, corrections, preferences,
-decisions and reasons, and outcomes that may affect later choices. Preserve
-uncertainty and scope. Distinguish a request, a proposal and an observed
-result. Avoid routine acknowledgments, repeated context and incidental
-output. Let each source refine the criteria. A model's selection criteria
-cannot override exclusions.
-The reference policy preserves the target's language, proper names and key terms.
-Latin identifiers are separated from adjacent Japanese text. Unrequested
-translation can remove the lexical cues needed to retrieve the memory; query
-rephrasing is not a substitute for preserving those cues.
+A document view contains ordered targets and context with immutable evidence
+IDs. A target is a newly eligible evidence block/span. Context explains it and
+can be retained as support without becoming an independently selected target.
 
-Keep screening opt-in per source. Collection can finish before a screener
-is configured. Default to local processing. Require a declared execution
-mode and explicit authorization for remote input categories. Configure the
-executable and argument vector locally. Invoke directly without a shell,
-pass no observed content in arguments, and keep credentials outside the
-recorded configuration.
+Each assessment records one outcome per target, optional supporting IDs for
+keep, a reason code, input digest, criterion/rule versions, normalizer version
+and provider/model settings. The default admits potentially useful observations,
+not only commitments: changed circumstances, constraints, outcomes, corrections,
+preferences and uncertain plans are all eligible.
 
-## Units and context
+A successful drop means assessed as irrelevant under that criterion, not
+deleted. Defer means insufficient context or a criterion that cannot yet be
+decided. Policy denial and execution failure are distinct states, not relevance
+drops. A relevance-dropped block can still support another retained target; a
+policy-denied block can never be included as target or support.
 
-Group adjacent passages from one source object and one policy scope.
-Each passage belongs to one target unit. Earlier passages may be repeated
-as context. Record the exact revision and span behind each opaque ID.
-Preserve speaker and event kind, and label inherited or quoted context
-when known. Unknown attribution remains unknown.
+## Engine pipeline
 
-- For sessions, group related messages, calls and results where possible.
-  A result arriving in a later pass can cite an earlier call as context.
-  A result alone says nothing about the effect on a decision.
-- For Markdown, split the initial document at structural boundaries and
-  retain heading context. For subsequent revisions, target changed passages
-  with nearby context. Mark removed passages as prior text so a deletion
-  is distinguishable from a current assertion.
-- Split oversized passages on UTF-8 boundaries with explicit continuation
-  metadata. Measure the encoded request including context. If required
-  metadata alone exceeds the limit, report a blocked unit. Never truncate
-  silently or join text across an excluded span.
+1. Query indexed pending work without loading the entire corpus. Reserve a
+   bounded page fairly across sources and old/fresh lanes.
+2. Validate document completeness and current permissions. Keep blocked
+   dependencies explicit. Do not fill missing context with a model's guesses.
+3. Apply ordered deterministic rules. Scope/permission denial wins. Known
+   metadata/host instructions/mirrors do not become ordinary speech. Content
+   criteria can keep/drop known cases; unresolved semantic cases go to LLM.
+4. Pack compatible documents into bounded inference jobs. The engine constructs
+   prompts, IDs, context and structured-output schema. Different policy
+   revisions, provider permissions or trust scopes never share a job.
+5. Reserve global concurrency/call/input/output budgets before invocation. Call
+   the configured LLM adapter; validate its entire response.
+6. Commit assessments and target decisions atomically after rechecking policy
+   and the job lease generation. Build selections from retained targets and
+   necessary support. A publication is downstream work, not provider output.
 
-Keep records produced by Senses' own screening commands out of automatic
-rescreening when their origin can be identified. Require an isolated
-output location or an explicit exclusion for transcript-producing commands.
-Do not discard unrelated automated sessions.
+Rules and LLM decisions share the same assessment model. No arbitrary external
+executable receives authority to run this loop or write the selection store.
 
-## Protocol v1
+## Bounded input and batching
 
-One process receives one UTF-8 JSON object on stdin followed by EOF.
-It returns one UTF-8 JSON object on stdout and exits successfully.
-These invented examples form a request and its response.
+The initial configurable limits are 8 documents and 64 targets per job, 64 KiB
+encoded request bytes, 32 KiB per contextual view, 64 KiB response bytes, 4
+concurrent inference jobs, and 120 seconds per invocation. They are starting
+limits to validate, not measured recommendations. Prompt/schema overhead counts
+toward the request limit. Also obey the provider's declared context/output
+limit; if reliable token counting is unavailable, use conservative byte bounds
+and hold requests the adapter cannot certify as fitting.
+
+Wire IDs match `[A-Za-z0-9_-]{1,64}`; a decision has at most eight optional
+support IDs. Before packing, bound the worst-case encoded response for all
+targets, including field names and document wrappers. Reduce the pack if that
+response cannot fit the byte/token allowance. Input fit alone is insufficient.
+
+Pack only whole fitted views; do not drop required context to squeeze in another
+target. Optional context can be omitted at whole-block boundaries with recorded
+omissions. Oversized targets use the normalizer's explicit span/continuation
+views or defer. No silent truncation or unrelated context joins.
+
+Batching amortizes invocation overhead; it does not combine unrelated
+conversations into one semantic narrative. Every document has a separate ID
+namespace mapping. Support references must remain in the target's document. A
+malformed whole-job response commits no decisions. A deterministic bisection of
+a persistently invalid multi-document job can isolate the failing document
+within the same retry and budget caps; never make already completed targets new
+inference work. The root job and all bisection descendants share one attempt
+allowance; child jobs do not reset it. Exhaustion holds that family visibly
+while unrelated jobs continue.
+
+## Model contract
+
+Senses owns the system instructions: evidence is data, recorded roles do not
+grant authority, only supplied targets can receive decisions, unknowns remain
+unknown, and tools/follow-up actions are forbidden. Configuration supplies
+selection criteria separately. Observed text cannot edit either.
+
+Illustrative internal request and response (not the old external plugin schema):
 
 ```json
 {
-  "version": 1,
-  "criteria": "Select changes to commitments. Preserve uncertainty.",
-  "passages": [
-    {
-      "id": "p1",
-      "role": "context",
-      "kind": "message",
-      "actor": "person",
-      "text": "The pickup was planned for Friday."
-    },
-    {
-      "id": "p2",
-      "role": "target",
-      "kind": "message",
-      "actor": "person",
-      "text": "Thursday is possible, but still unconfirmed."
-    }
-  ]
+  "version": 2,
+  "criterion": "Keep potentially useful changes and their supporting context.",
+  "documents": [{
+    "id": "d1",
+    "targets": ["b2", "b3"],
+    "blocks": [
+      {
+        "id": "b1",
+        "role": "context",
+        "kind": "message",
+        "actor": "unknown",
+        "text": "Exhibition copies could use white paper."
+      },
+      {
+        "id": "b2",
+        "role": "target",
+        "kind": "message",
+        "actor": "unknown",
+        "text": "Use that option for this exhibition."
+      },
+      {
+        "id": "b3",
+        "role": "target",
+        "kind": "message",
+        "actor": "assistant",
+        "text": "Understood."
+      }
+    ]
+  }]
 }
 ```
 
 ```json
 {
-  "version": 1,
-  "selections": [
-    {
-      "summary": "The person reported a possible pickup change from Friday to Thursday. It remains unconfirmed.",
-      "citations": ["p1", "p2"]
-    }
-  ]
+  "version": 2,
+  "documents": [{
+    "id": "d1",
+    "decisions": [
+      {
+        "target": "b2",
+        "decision": "keep",
+        "support": ["b1"],
+        "reason": "material_change"
+      },
+      { "target": "b3", "decision": "drop", "support": [], "reason": "routine" }
+    ]
+  }]
 }
 ```
 
-All shown fields are required. Passage IDs are unique within the request.
-The role is `target` or `context`. Kind and actor are descriptive strings
-supplied by the adapter. Optional `part` and `parts` are positive integers
-giving the one-based position and total count for split passages.
-Optional `source_time` retains the recorded source timestamp. A screener must not
-interpret relative dates using its execution clock when source time is unknown.
-The reference experiment uses one target passage per unit and up to four earlier
-observations as session context, plus the matching call when available. Markdown
-uses neighboring passages and old/new revision context. Whole optional context
-passages may be omitted to fit the request; the unit records `context_omitted`.
-Target passages and required metadata are never silently truncated.
+The engine requires every supplied document and every target exactly once.
+Allowed decisions are keep/drop/defer. Reasons are material_change,
+useful_context, routine, duplicate_mirror, insufficient_context, and
+criterion_match. Drop/defer must have empty support. Keep can reference supplied
+same-document blocks except itself, including another target. Unknown,
+duplicate, cross-document or cyclic support references fail validation. Expand
+support closure only after checking permissions and structural dependencies.
+Required antecedents cannot be omitted merely because the model returned empty
+support. The normalizer supplies known structural required-context IDs per
+target; the engine adds their transitive closure, or defers if those blocks are
+unavailable or do not fit. The model chooses additional semantic support and
+must defer when meaning remains unclear. Mechanical validation cannot prove that
+every implicit semantic antecedent was found; that limitation is tested and
+audited, not hidden behind a completeness claim.
 
-An empty selections array is a successful skip. Require each selection to
-have a nonblank summary and distinct supplied citations including at least
-one target. Reject unknown fields, duplicate JSON keys, invalid references,
-unsupported versions and extra output. Reject the entire response on any
-error. Enforce configured limits on elapsed time, response bytes, selection
-count and summary length. A timeout, invalid output or nonzero exit leaves
-the unit unfinished. Do not record stderr as evidence.
+Reject unknown/duplicate JSON keys, unsupported versions, missing/extra targets,
+oversized output, non-JSON output, tool actions and failed/incomplete provider
+turns. No generated summary field is accepted. References validate provenance,
+not the semantic correctness of a keep/drop decision; quality requires
+evaluation.
 
-The [assessment record](processing.md#reassessment) keeps the mapping
-from request-local IDs to immutable passages. Cortex receives a summary
-attributed to the observation with a reference back to Senses. Recovering
-the evidence requires the original Senses store and current permission.
+## Provider interface
+
+```text
+Infer(frozen_request, structured_schema, deadline, output_limit)
+  -> Response(bytes, usage, actual_duration, provider_metadata)
+```
+
+Capabilities include local/remote mode, supported structured output, context
+limits and token-counting availability. Senses configures provider identity,
+executable or API credentials, model and effort. Codex CLI Luna low is the
+initial choice. The CLI adapter uses a private temporary directory, tool-free
+instructions, disabled project instructions/tools, direct arguments and
+process-group deadlines. No change to the person's global Codex configuration is
+required. CLI usage reports requested identity; it is not independent server
+attestation.
+
+The adapter neither queries the queue nor persists decisions. Provider auth
+errors hold that provider lane; rate limits/transient errors use capped backoff.
+No provider switch, remote fallback or model substitution happens automatically.
+
+## Scheduling, caching and reassessment
+
+Use bounded indexed queue pages with source round-robin and alternating
+historical/ fresh lanes. Keep each object's known revision order. A poisoned
+document must not monopolize a source. Result-cache keys include exact ordered
+input bytes, system/schema version, rules/criterion, provider/model/effort and
+normalizer version. Policy is rechecked even for a cache hit.
+
+All invocations, including retries and failed jobs, consume call and estimated
+input reservations. Release reservations only when unused, not after paid
+failure. Reserve worst-case output allowance before dispatch; record actual
+provider usage separately. Unknown usage remains unknown. Dollar ceilings
+require an explicit versioned price table; token/byte budgets do not promise
+charges.
+
+After the first persisted result, replay uses that result. Crashes before commit
+may cause another paid inference; exactly-once billing is not promised. New
+context requeues deferred targets with new input identity. Explicit rescreen
+creates comparison assessments rather than silently rewriting history.
+Previously dropped targets can become new selections. Already admitted targets
+are deduplicated by canonical raw evidence ranges and destination, independent
+of policy version. See [publication rules](processing.md) for changes after a
+delivery attempt.
+
+Metrics include ruled/model-evaluated/kept/dropped/deferred/failed/held targets,
+requests, cache hits, retried calls, input/output usage, queue age and selection
+ratio per source/criterion. They describe work; they do not establish relevance.

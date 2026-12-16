@@ -1,73 +1,95 @@
-# Configuration and CLI reference
+# Target configuration and CLI — revision 2
 
-The CLI reads one UTF-8 JSON object, rejects duplicate/unknown keys and uses no
-configuration from observed text. Paths are absolute. No credentials belong in
-this file. The configured executable is trusted code, not a sandbox.
+This is a configuration design, not the parser implemented by the current
+binary. For runnable old commands, use the
+[prototype reference](experiments/prototype-configuration.md). Target settings
+are grouped by responsibility; the arbitrary `screener` executable field is not
+carried forward.
 
-| Field | Type/default | Contract |
-| --- | --- | --- |
-| `sources` | Nonempty source array | Independent collection streams |
-| `exclude_paths` | String array, empty | Descendants are denied; filesystem aliases are resolved |
-| `exclude_tools` | String array, empty | Exact tool names; matching results inherit the denial |
-| `exclude_text` | String array, empty | Case-sensitive literal denial in content and call guards |
-| `screener` | Argument vector, unset | Executable first; direct process, stdin JSON, stdout JSON |
-| `mode` | `local` | `local` or `remote`; no remote fallback |
-| `model_identity` | String, empty | Declared model identity recorded in assessments; evaluation pins the exact model |
-| `criteria` | String, empty | Policy supplied to the classifier, versioned by digest |
-| `cortex` | `akasha-cortex` | Trusted executable; same `AKASHA_DATA` |
-| `connect` | `lexical` | `lexical`, `none` or `defer`; frozen before first attempt |
-| `timeout_seconds` | 30 | Positive process deadline; timed-out process group is stopped |
-| `max_items` | 100 | Separate screening invocation and delivery-attempt budgets per pass |
-| `max_input_bytes` | 32768 | Encoded screening request including context and metadata |
-| `max_run_input_bytes` | 4194304 | Total request bytes, including failed model invocations |
-| `collect_files` | 1000 | File reads per collection pass; subsequent passes rotate |
-| `collect_bytes` | 67108864 | Input-byte scan budget; each local file is at most 16 MiB |
-| `max_attempts` | 3 | Automatic attempts per unit/selection; capped exponential delay up to 60 seconds |
-| `allow_remote_synthetic` | Deprecated boolean | Accepted for the original smoke-test config; grants no permission |
+## Configuration groups
 
-Zero numeric budget fields select the defaults; negative values fail. A positive
-budget smaller than a required item leaves it unprocessed. Collection enumerates
-directory metadata before bounded content reads; the budget does not bound
-enumeration memory or wall-clock time. That production scaling limit is explicit.
+| Group         | Contents                                                                               |
+| ------------- | -------------------------------------------------------------------------------------- |
+| sources       | Stable ID/scope, acquisition adapter, format decoder, stage enablement                 |
+| policy        | Collection exclusions, model source/category grants, admission rules                   |
+| normalization | Context/window limits, idle watermark, decoder versions                                |
+| screening     | Criterion, deterministic rules, model reference, queue/batch/worker budgets            |
+| llm           | Provider implementation, local/remote declaration, model/effort, credential reference  |
+| delivery      | Cortex executable/digest, destination binding, publication size and association method |
+| storage       | Private root, raw/body quota, indexed queue limits and retention policy                |
+| runner        | Per-stage work reservations, freshness fairness and retry limits                       |
 
-Each source has `id`, `kind`, `root`, `screen`, `deliver`, and optionally
-`remote_categories`. IDs exclude blank values, colon, slash, backslash and space.
-Kinds are `markdown`, `claude`, `codex`. The canonical kind/root scope cannot be
-rebound to an existing ID. Directory overlap for the same kind is rejected.
-Screening/delivery booleans default false. A remote source grant lists every
-supplied category: `message`, `tool_call`, `tool_result`, `document` or `summary`.
-Heading and removed-document context use the `document` grant. Context from a
-different category requires that grant too. Source grants cannot override denials.
+Secrets are provider/OS credential references, never observed data or recorded
+configuration bodies. A model profile cannot override source grants or
+exclusions. A policy snapshot has a digest and version. A running job freezes
+behavior-related settings; permission tightening is rechecked before committing
+its result.
 
-`collect` needs no model or delivery permission. `screen` freezes units and
-assesses unfinished work. `rescreen` explicitly compares completed units using
-current configuration, subject to the delivery-attempt rule. `deliver` sends
-eligible selections. `retry --selection ID` clears an explicit repair hold without
-changing its payload. `run` visits collection, screening and delivery independently,
-and returns nonzero if any visited stage fails.
+Initial operational defaults, pending measurement:
 
-All commands require `--config FILE`. `read` alone accepts `--limit N` (1–1000),
-`--cursor OPAQUE` or `--source senses:ID`. Source resolution cannot be combined
-with pagination. `read` returns `{observations,next,complete}`; source resolution
-returns `{selection,assessment,passages,observations}`. The full assessment's
-input dependencies must remain readable. A cursor's completed window starts the
-next snapshot on its next use. Cursors are store-bound and authenticated.
+| Setting                         | Initial value | Meaning                                                            |
+| ------------------------------- | ------------- | ------------------------------------------------------------------ |
+| acquisition files/pass          | 1000          | Bounded reads; traversal state is also bounded                     |
+| acquisition body bytes/pass     | 64 MiB        | Includes rejected inspected bytes; never implies complete coverage |
+| normalized view bytes           | 32 KiB        | Explicit span views or defer for overflow                          |
+| inference request bytes         | 64 KiB        | Entire prompt/schema/payload                                       |
+| documents/targets per inference | 8 / 64        | Pack whole fitted documents                                        |
+| inference workers               | 4             | Global local coordinator cap                                       |
+| inference output bytes          | 64 KiB        | Worst-case response must fit before dispatch                       |
+| inference deadline              | 120 seconds   | Stop the provider process group                                    |
+| inference calls/pass            | 100           | Failed/retried calls count                                         |
+| inference input bytes/pass      | 4 MiB         | Reserve before launching concurrent jobs                           |
+| attempts/job family             | 3             | Root and bisection descendants share the cap                       |
+| retry backoff cap               | 60 seconds    | State persists across runs                                         |
+| publication bytes               | 1 MiB         | Also enforce Cortex's actual 16 MiB encoded batch limit            |
+| idle watermark                  | 60 seconds    | Seal an open-context view; not proof of completeness               |
 
-`inbox` returns eligible pending selections and acknowledges nothing. `status`
-returns global observation/assessment/delivery counts, coverage gaps, intentional
-omissions and source-level ununitized observations, unfinished units, failures,
-retry waits, exhausted attempts, policy holds and pending/held deliveries.
-Sources with deferred content reads expose `collection_limited: 1`, including
-byte-budget stops, so a budget stop is not mistaken for empty source coverage.
-An observation count is not a promise of complete source coverage.
+Also honor the provider context/output-token limits and reserve output usage
+before dispatch. Byte limits cannot promise a provider bill. Raw-store disk
+quota is required at setup and must leave enough reserve for prepared
+outbox/receipts; at its watermark, pause collection rather than delete pending
+evidence. No universal quota size is prescribed without workload measurement.
+Retain permitted evidence by default; no automatic expiry is introduced in this
+revision. Any explicit retention action must preserve or invalidate dependent
+assessments/publications visibly, never leave apparently resolvable dangling
+IDs.
 
-Nonempty success stdout is JSON. Errors are sanitized JSON on stderr with a
-nonzero exit. No database transaction is held across child processes. One writer
-holds the local lock; readers load a committed SQLite snapshot independently.
-Initialization alone may create the private empty store and cursor identity.
+Stage flags default disabled until explicitly configured; planning and local
+inspection remain available. Local mode is the default declaration, not an
+automatic provider choice. An explicitly remote Codex CLI profile declares
+`model=gpt-6-luna` and `reasoning_effort=low` and needs grants for every
+category in the entire request. No remote fallback or per-item confirmation.
 
-The experiment uses one atomic state document in SQLite WAL mode. Indexed tables,
-long-term schema migration and production packaging are separate implementation
-work. Storage schema 2 rejects the original smoke-test schema. A custom reader
-registers a source kind in code, binds a stable non-file `scope`, and uses the same page
-admission, screening and delivery contracts; it cannot choose a Cortex operation.
+## Target CLI
+
+| Command   | Responsibility                                                         |
+| --------- | ---------------------------------------------------------------------- |
+| collect   | Fetch/admit raw source pages                                           |
+| normalize | Decode raw evidence and assemble contextual document views             |
+| screen    | Run Senses rules, owned model jobs and decision validation             |
+| export    | Materialize selected Markdown/manifests                                |
+| ingest    | Freeze fragment output, deliver and reconcile receipts                 |
+| run       | One bounded pass over all enabled stages                               |
+| plan      | No-inference counts/bytes, holds and model workload estimate           |
+| rescreen  | Explicit versioned reassessment of a selected scope                    |
+| read      | Policy-filtered raw/normalized/selected evidence and source resolution |
+| status    | Content-free stage/source backlog and failure state                    |
+
+These commands accept explicit configuration and absolute data roots, JSON
+output and two-hyphen long flags. The exact flag grammar and machine-readable
+schemas must be implemented against the target contracts before release; the old
+binary does not accept this configuration. Do not infer a stage from another
+stage's permission. Reads never acknowledge work.
+
+`plan` estimates requests from current normalization and packing; it does not
+promise exact inference time or charges. A later data/policy change invalidates
+the estimate. Policy-granted `run` is unattended; a host tool's separate
+approval mechanism must not be represented as part of the product's selection
+behavior.
+
+## Version and migration
+
+Revision 2 needs a distinct schema/config version and a new store or explicit
+migration. Unknown/duplicate keys and unsupported versions fail. Do not silently
+interpret prototype `screener`, `senses:` batches or prior completed assessments
+as new model profiles, publications or decisions.

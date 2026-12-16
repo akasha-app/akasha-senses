@@ -1,5 +1,9 @@
 # Native format coverage
 
+> Historical revision-1 decoder coverage, not the revision-2 normalizer contract.
+> The [new normalization design](design/normalization.md) explicitly separates
+> raw acquisition, host roles, contextual documents and selection.
+
 The local envelope audit is `evaluation/native-shapes.json`: three recently
 modified files per client, Claude Code 2.1.347 and Codex CLI 0.177.4. It records
 only counts, record/block type names and metadata-key presence. It does not copy
