@@ -18,16 +18,17 @@ just build
 just ci
 ```
 
-`just ci` is the local and CI quality gate. It checks formatting, static analysis,
-tests, the Nix package and release packaging without invoking a remote model.
-`just fmt` formats the tree. No Go module dependencies are required; SQLite is
-linked through CGO. The flake supports Linux x86_64/ARM64 and macOS ARM64.
+`just ci` is the local and CI quality gate. It checks formatting, static
+analysis, tests, the Nix package and release packaging without invoking a remote
+model. `just fmt` formats the tree. No Go module dependencies are required;
+SQLite is linked through CGO. The flake supports Linux x86_64/ARM64 and macOS
+ARM64.
 
 ## Try it locally
 
 Create a private directory for a small experiment, put a Markdown note such as
-`The winter exhibition will use white paper.` under your chosen source directory,
-and save this configuration with absolute paths:
+`The winter exhibition will use white paper.` under your chosen source
+directory, and save this configuration with absolute paths:
 
 ```json
 {
@@ -43,9 +44,9 @@ and save this configuration with absolute paths:
   }],
   "screening": {
     "default": "drop",
-    "rules": [{"contains": "winter exhibition", "decision": "keep"}]
+    "rules": [{ "contains": "winter exhibition", "decision": "keep" }]
   },
-  "storage": {"quota_bytes": 268435456}
+  "storage": { "quota_bytes": 268435456 }
 }
 ```
 
@@ -59,13 +60,13 @@ export AKASHA_DATA=/absolute/path/to/private-experiment
 This example uses local rules and leaves Cortex delivery disabled. To ingest,
 configure a compatible Cortex executable and destination instance, enable
 `deliver`, then export and ingest. See the full
-[configuration and CLI](docs/spec/configuration.md). Use a fresh experiment root;
-legacy Senses stores require explicit reconciliation.
+[configuration and CLI](docs/spec/configuration.md). Use a fresh experiment
+root; legacy Senses stores require explicit reconciliation.
 
-The optional model profile is Codex CLI `gpt-6-luna` with `low` reasoning. Remote
-inference requires explicit source/category grants. The model returns decisions
-and evidence IDs, not replacement memories. Normal operation has no per-item
-approval step.
+The optional model profile is Codex CLI `gpt-6-luna` with `low` reasoning.
+Remote inference requires explicit source/category grants. The model returns
+decisions and evidence IDs, not replacement memories. Normal operation has no
+per-item approval step.
 
 ## Verify Cortex integration
 

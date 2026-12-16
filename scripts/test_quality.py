@@ -13,7 +13,7 @@ class QualityTests(unittest.TestCase):
             (root / "go.mod").write_text("module example.test/senses\n")
             try:
                 os.chdir(root)
-                for name in ("flake.nix", "flake.lock", "justfile", "VERSION", "scripts/package.pl"):
+                for name in ("flake.nix", "flake.lock", "justfile", "VERSION", "scripts/package.pl", ".github/workflows/ci.yml"):
                     with self.subTest(path=name):
                         path = root / name
                         path.parent.mkdir(parents=True, exist_ok=True)

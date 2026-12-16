@@ -1,4 +1,5 @@
-> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+> Historical design working notes, captured on 2026-12-16. This is not the
+> current specification; see [the specification index](../../spec/README.md).
 
 # Collection and stage boundaries — revision 2
 

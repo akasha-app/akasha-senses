@@ -1,11 +1,12 @@
-> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+> Historical design working notes, captured on 2026-12-16. This is not the
+> current specification; see [the specification index](../../spec/README.md).
 
 # Architecture — revision 2
 
 Revision-2 architecture. The core path is implemented; consult
-[implementation limits](../../implementation-status.md) for target behavior still
-outside runtime coverage. The [specification](../../spec.md) defines behavior; this
-document assigns ownership.
+[implementation limits](../../implementation-status.md) for target behavior
+still outside runtime coverage. The [specification](../../spec.md) defines
+behavior; this document assigns ownership.
 
 ## Ownership
 

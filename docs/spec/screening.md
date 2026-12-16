@@ -1,8 +1,9 @@
 # Screening
 
-Senses screens normalized contextual evidence using configured rules and optional
-LLM inference. It owns the backlog, batching, scheduling, validation and durable
-decisions. An external model supplies judgments, not a replacement workflow.
+Senses screens normalized contextual evidence using configured rules and
+optional LLM inference. It owns the backlog, batching, scheduling, validation
+and durable decisions. An external model supplies judgments, not a replacement
+workflow.
 
 Each judged target receives keep, drop or defer. Keep retains original evidence
 and necessary supporting context. Drop means irrelevant under that criterion,

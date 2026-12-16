@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Digest::SHA qw(sha256_hex);
+use Digest::SHA;
 use File::Copy qw(copy);
 use File::Path qw(make_path);
 use File::Spec;
@@ -33,6 +33,20 @@ my $binary = File::Spec->catfile($stage, 'akasha-senses');
     $ENV{CGO_CFLAGS} = $ENV{SENSES_RELEASE_CFLAGS};
     $ENV{CGO_LDFLAGS} = $ENV{SENSES_RELEASE_LDFLAGS};
     delete @ENV{grep { /^NIX_(?:CFLAGS|LDFLAGS)/ } keys %ENV};
+    $ENV{GOWORK} = 'off';
+    if ($os eq 'darwin') {
+        delete @ENV{qw(SDKROOT DEVELOPER_DIR TOOLCHAINS)};
+        open my $sdk_process, '-|', '/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-path'
+            or die "cannot find the system SDK\n";
+        my $sdk = do { local $/; <$sdk_process> };
+        close $sdk_process or die "system SDK lookup failed\n";
+        chomp $sdk;
+        $sdk ne '' && $sdk !~ /["\n\r]/ or die "invalid system SDK path\n";
+        $ENV{SDKROOT} = $sdk;
+        $ENV{MACOSX_DEPLOYMENT_TARGET} = '13.0';
+        $ENV{CGO_CFLAGS} = "-isysroot \"$sdk\"";
+        $ENV{CGO_LDFLAGS} = "-isysroot \"$sdk\" -lsqlite3";
+    }
     my $flags = "-s -w -X github.com/akasha-app/akasha-senses/internal/app.Version=$version";
     $flags .= ' -linkmode external -extldflags -static' if $ENV{SENSES_RELEASE_STATIC} eq '1';
     system('go', 'build', '-trimpath', '-ldflags', $flags, '-o', $binary, '.') == 0

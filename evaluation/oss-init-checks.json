@@ -1,0 +1,24 @@
+{
+  "scope": "oss-init existing-project alignment",
+  "gate": "nix develop --command just integration /absolute/path/to/pinned/akasha-cortex",
+  "all_passed": true,
+  "host": "arm64-darwin",
+  "go": "go version go1.27.5 darwin/arm64",
+  "source_sha256": "cdd566a76749ce558fd72040b0591e30b216d63af4f336938dbacd2b62532e6d",
+  "senses_binary_sha256": "307a3186e638e2b8270eeb3972ddaee45c34c8e055498a11708636f46145e07b",
+  "checks": [
+    "formatting",
+    "go vet",
+    "workflow lint",
+    "documentation links and JSON",
+    "Go race tests with real Cortex",
+    "Python contract tests",
+    "release stamping/linkage/checksum/extraction",
+    "all-system flake evaluation",
+    "native Nix package build"
+  ],
+  "github_ci_executed": false,
+  "linux_runtime_executed_locally": false,
+  "remote_models_invoked": false,
+  "published": false
+}

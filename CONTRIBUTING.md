@@ -6,8 +6,8 @@ editing and keep unrelated changes separate.
 
 ## Development
 
-Enter `nix develop`, or copy `.envrc.sample` to `.envrc` and allow direnv.
-The repository ignores the local `.envrc`. The flake locks tool versions and
+Enter `nix develop`, or copy `.envrc.sample` to `.envrc` and allow direnv. The
+repository ignores the local `.envrc`. The flake locks tool versions and
 provides Go, CGO/SQLite, just, formatting, workflow lint and packaging tools.
 
 ```sh
@@ -16,8 +16,8 @@ just ci
 ```
 
 `just ci` is the only quality gate. CI loads the same devShell and runs that
-recipe on every supported release platform. It never calls a remote model.
-To include a compatible external Cortex binary, run
+recipe on every supported release platform. It never calls a remote model. To
+include a compatible external Cortex binary, run
 `just integration /absolute/path/to/akasha-cortex`; it sets the integration
 fixture for the same gate. Original external data must stay in ignored private
 storage. Use generated fixtures for routine tests.
@@ -50,12 +50,14 @@ just package 0.0.0-preview /tmp/senses-package
 
 `just ci` exercises that same script with a CI placeholder, checks linkage and
 checksums, extracts the archive and runs its binary. Linux assets are statically
-linked; macOS assets use system libraries rather than Nix store libraries.
-The Nix package is a separate normal Nix closure.
+linked; macOS assets use system libraries rather than Nix store libraries. The
+Nix package is a separate normal Nix closure. Both release compilers come from
+the flake. macOS also requires the installed Apple Command Line Tools SDK, whose
+system SQLite is used instead of a Nix runtime library.
 
 When a release is ready, an authorized maintainer publishes a GitHub Release
 with manually written notes. That event checks and builds each platform and
-uploads its archive/checksum with `gh release upload --clobber`. A rerun replaces
-assets for the same release. CI does not create tags, publish releases, invent
-release notes, or use a long-lived publishing token. Merely changing the
+uploads its archive/checksum with `gh release upload --clobber`. A rerun
+replaces assets for the same release. CI does not create tags, publish releases,
+invent release notes, or use a long-lived publishing token. Merely changing the
 repository does not publish anything.

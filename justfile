@@ -5,14 +5,14 @@ default:
     @just --list
 
 fmt:
-    gofmt -w main.go $(find internal cmd -name '*.go' -type f)
+    gofmt -w *.go $(find internal cmd -name '*.go' -type f)
     nixfmt flake.nix
-    deno fmt README.md AGENTS.md docs .github
+    deno fmt README.md AGENTS.md CONTRIBUTING.md docs .github evaluation/README.md
 
 fmt-check:
-    test -z "$(gofmt -l main.go $(find internal cmd -name '*.go' -type f))"
+    test -z "$(gofmt -l *.go $(find internal cmd -name '*.go' -type f))"
     nixfmt --check flake.nix
-    deno fmt --check README.md AGENTS.md docs .github
+    deno fmt --check README.md AGENTS.md CONTRIBUTING.md docs .github evaluation/README.md
 
 lint:
     go vet ./...
@@ -30,8 +30,15 @@ build:
 package-check:
     perl scripts/package-check.pl
 
+package version directory:
+    perl scripts/package.pl {{quote(version)}} {{quote(directory)}}
+
+nix-check:
+    nix flake check --no-build --all-systems
+    nix build --no-link
+
 # This is the sole local and CI quality gate; it never invokes a remote model.
-ci: fmt-check lint test package-check
+ci: fmt-check lint test package-check nix-check
 
 # Opt-in pinned Cortex integration; the gate above remains the same recipe.
 integration cortex:

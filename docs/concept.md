@@ -4,9 +4,9 @@ Senses turns activity into contextual evidence that Cortex can remember. It is
 for people who want useful continuity across their conversations and work
 without reviewing every log entry themselves.
 
-Cortex fragments, stores, relates and recalls memories. Mind decides how to
-act. Archive holds human-readable records. Senses owns the input and selection
-of observations, and can run without Mind.
+Cortex fragments, stores, relates and recalls memories. Mind decides how to act.
+Archive holds human-readable records. Senses owns the input and selection of
+observations, and can run without Mind.
 
 ## Principles
 

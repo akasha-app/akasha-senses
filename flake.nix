@@ -110,7 +110,7 @@
               if pkgs.stdenv.hostPlatform.isLinux then
                 "${pkgs.pkgsStatic.stdenv.cc}/bin/cc"
               else
-                "/usr/bin/clang";
+                "${pkgs.llvmPackages.clang-unwrapped}/bin/clang";
             SENSES_RELEASE_CFLAGS =
               if pkgs.stdenv.hostPlatform.isLinux then "-I${pkgs.pkgsStatic.sqlite.dev}/include" else "";
             SENSES_RELEASE_LDFLAGS =

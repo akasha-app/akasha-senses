@@ -1,6 +1,7 @@
 # Revision-2 acceptance evidence
 
-> The recorded validation belongs to its candidate hashes. Current checks run through `just ci`; historical reports do not attest to the current tree.
+> The recorded validation belongs to its candidate hashes. Current checks run
+> through `just ci`; historical reports do not attest to the current tree.
 
 The root executable implements the new raw → normalize → owned screen → selected
 Markdown → Cortex fragment/mutate path. Historical revision-1 model experiments

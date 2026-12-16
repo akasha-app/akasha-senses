@@ -6,7 +6,7 @@ use File::Find;
 use File::Spec;
 use JSON::PP qw(decode_json);
 
-my @files = qw(README.md AGENTS.md);
+my @files = qw(README.md AGENTS.md CONTRIBUTING.md evaluation/README.md);
 find(sub { push @files, $File::Find::name if -f $_ && /\.md\z/ }, 'docs');
 my @errors;
 for my $file (@files) {

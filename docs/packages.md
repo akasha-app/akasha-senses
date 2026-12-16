@@ -1,7 +1,8 @@
 # Go package layout
 
 > Historical layout notes for the initial revision-2 implementation. The
-> maintained contributor layout and dependency rules are in [AGENTS.md](../AGENTS.md).
+> maintained contributor layout and dependency rules are in
+> [AGENTS.md](../AGENTS.md).
 
 The root executable is revision 2. All implementation packages are private.
 

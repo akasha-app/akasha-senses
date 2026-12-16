@@ -105,10 +105,13 @@ data and pause rather than delete it. There is no automatic retention.
 
 ## Commands
 
-All commands require `--config FILE`, use `--option value`, emit JSON on
-success, and return nonzero on failure. `AKASHA_DATA` must be absolute; its
-default is `~/.local/share/akasha`. Separate it from ordinary personal Cortex
-stores during experimentation.
+Data-processing commands require `--config FILE`, use `--option value`, emit
+JSON on success, and return nonzero on failure. `AKASHA_DATA` must be absolute;
+its default is `~/.local/share/akasha`. Separate it from ordinary personal
+Cortex stores during experimentation.
+
+`version` and `--version` print the executable version without configuration,
+source access or opening a data store.
 
 | Command                                                | Behavior                                                                  |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- |

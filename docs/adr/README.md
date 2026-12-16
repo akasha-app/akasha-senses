@@ -69,9 +69,9 @@ The user's words live in a separate dictionary that updates never touch.
 
 ## Alternatives considered
 
-- Merge the user's words back into the bundled dictionary after each update.
-  A failed merge still loses them, and the two sources become impossible to
-  tell apart.
+- Merge the user's words back into the bundled dictionary after each update. A
+  failed merge still loses them, and the two sources become impossible to tell
+  apart.
 
 ## Consequences
 
