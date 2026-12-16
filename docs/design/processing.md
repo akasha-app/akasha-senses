@@ -21,9 +21,9 @@ permanent claim on unfinished work.
 
 ## Collection and reads
 
-Bind each configured source ID to its adapter and root. Changing the
-location under an existing ID requires an explicit migration or a new
-source. Reject overlapping directories for the same adapter to prevent
+Bind each configured source ID to its adapter and stable scope as described
+in [adding a source](adapters.md). For local sources the scope includes
+the root. Reject overlapping directories for the same adapter to prevent
 unintentional double collection.
 
 For a session, identify a record by session, generation and position,

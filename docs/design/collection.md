@@ -28,9 +28,9 @@ Use `$AKASHA_DATA/senses`. The shared root defaults to
 ## Source boundaries
 
 A source is a configured stream of changes.
-Its adapter owns discovery, credentials, native identities, checkpoints
-and the meaning of changes. Keep adapter state private and credentials
-out of evidence and model requests.
+Its [adapter](adapters.md) owns discovery, credentials, native identities,
+checkpoint interpretation and the meaning of changes. The shared store
+commits progress. Keep credentials out of evidence and model requests.
 
 Distinguish the source, the object it describes and each observation of
 that object. Preserve relationships and ordering where known. Treat loss
@@ -112,7 +112,8 @@ missing arguments, outputs or private reasoning from surrounding text.
 ## Exclusions and screening
 
 Reject empty or relative data roots. Keep the store private, skip Akasha's
-own data tree and avoid following symlinks. Check all known working
+own data tree and avoid following symlinks in local sources. For sessions,
+check all known working
 directories before emitting any part of a session. Remember an exclusion
 across restarts and directory changes. With directory exclusions active,
 hold sessions whose location cannot be established. Recheck policy before
