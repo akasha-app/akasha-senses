@@ -114,6 +114,30 @@ key. Use a single keyed addition per request. The source reference points
 back to the selection, so a caller can resolve the original passages even
 after the inbox drains.
 
+Invoke `akasha-cortex mutate` directly with the same resolved
+`AKASHA_DATA`. Send one compact UTF-8 JSON line on stdin, then close
+stdin. Limit the encoded request to 16 MiB. Block oversized selections
+without truncation. Omit `base`, `--connect` and the reserved `md:` prefix.
+For example, the [sample assessment](screening.md#protocol-v1) could
+produce this request with a fictional selection ID.
+
+```json
+{"key":"senses:q7","changes":[{"op":"add","id":"senses:memory:q7","source":"senses:q7","text":"Observation summary (person, time unknown): A Friday pickup may move to Thursday. The change is unconfirmed."}]}
+```
+
+Require success and one JSON receipt on stdout. The version reports
+the graph version at response time and can advance between retries.
+An example receipt in an empty store follows.
+
+```json
+{"applied":true,"key":"senses:q7","version":1}
+```
+
+On failure, parse the JSON error on stdout. Keep diagnostics out of the
+evidence store. Treat `retired_id` as an ID conflict and `invalid_request`
+as a blocked request. A timeout or contradictory exit status leaves the
+outcome uncertain unless a definitive rejection is available.
+
 | Outcome | Next step |
 | --- | --- |
 | Matching key, integer version and boolean `applied` | Record the receipt and close the item, including when `applied` is false |
@@ -126,3 +150,19 @@ The retry guarantee depends on the same Cortex store retaining its receipts.
 Never redirect pending work automatically after a destination change.
 Restoring or replacing a database at the same path can invalidate this
 assumption. Senses cannot guarantee deduplication across independent stores.
+
+## Retrieval and evidence
+
+The current Cortex CLI can retrieve a keyed observation by its text.
+Non-Markdown keyed additions bypass initial association building, even
+with `--connect`. Delivery promises no initial edges. A later dream or
+another authorized caller can link the memory. Replaying an accepted
+batch confirms earlier ingestion even if the memory has since been
+edited or retired.
+
+Use the returned `source` as an opaque lookup value. The proposed
+`akasha-senses read --source senses:q7` resolves the selection to its
+assessment and cited passages in citation order, with source attribution
+and revision references. Recheck access to the full assessment input.
+Return no content if restricted or missing. Never read the live source
+as a substitute. An ID alone grants no access.
