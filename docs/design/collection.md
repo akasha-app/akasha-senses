@@ -37,6 +37,13 @@ that object. Preserve relationships and ordering where known. Treat loss
 of access or continuity as a coverage gap. Absence from a partial response
 cannot establish deletion.
 
+## CLI conventions
+
+Follow Cortex's `akasha-senses <command> --option-name <value>` pattern.
+Long options require two leading hyphens and use lowercase words separated
+by hyphens. Pass values as separate arguments. Reject single-hyphen long
+options even if the argument parser accepts them by default.
+
 ## Proposed workflow
 
 1. **collect** scans configured sources once. Persist each accepted observation
