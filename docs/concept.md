@@ -7,6 +7,8 @@ Design goals for a local CLI that agents can call directly.
 Senses observes changes in a person's activity and surroundings.
 It keeps permitted evidence on the person's machine so a caller can
 catch up on changes or revisit earlier observations with a new question.
+Senses screens that evidence and sends selected observations directly
+to Cortex under a policy the person sets. This can run while Mind is idle.
 
 Several observations may reflect a single change. A recorded tool result
 alone cannot establish that anyone read it or used it in a decision.
@@ -29,7 +31,7 @@ including material an earlier screening pass left out.
 
 ## What it does not do
 
-The caller interprets observations, decides what enters Cortex and owns
-any action. An observation cannot authorize a tool call. Cortex maintains
-machine-oriented memory. Archive manages human-readable records.
-Senses needs no coordinating server and runs no autonomous decision loop.
+Mind interprets memories and decides how to act. Storing a summary
+neither verifies the underlying claim nor authorizes an action.
+Cortex maintains machine-oriented memory. Archive manages human-readable
+records. Senses needs no coordinating server and runs no dream process.

@@ -1,4 +1,4 @@
-# From observation to inbox
+# From observation to Cortex
 
 Working proposal for the [Senses goals](../concept.md). The command names
 describe a possible interface. No commands are implemented yet.
@@ -19,6 +19,8 @@ when available. Keep permitted observations locally for incremental reads
 and historical review. Run a local or low-cost model through an external
 command over stdin and stdout. Deliver a short summary and references to
 supporting passages in the inbox. Keep the permitted original for review.
+Senses applies the configured admission policy and delivers eligible
+observations to Cortex without a per-item decision from Mind.
 
 Use `$AKASHA_DATA/senses`. The shared root defaults to
 `~/.local/share/akasha` when unset. Use a fresh temporary root for tests.
@@ -47,12 +49,14 @@ cannot establish deletion.
 3. **screen** evaluates bounded groups of observations. Persist selections,
    explicit skips and failures separately from evidence. A new policy or
    model can revisit history without rereading the original files.
-4. **inbox** returns pending candidates with references to their evidence.
-   The caller can inspect the relevant context, consult Cortex and decide
-   whether anything warrants a memory change.
-5. **ack** records the caller's disposition for a candidate ID. A repeated
-   acknowledgment is harmless. Unacknowledged candidates remain available
-   with the same ID and payload. Acknowledging leaves history intact.
+4. **inbox** shows pending summaries and their evidence references.
+   Inspection is optional and leaves delivery state unchanged.
+5. **deliver** rechecks eligibility, calls `akasha-cortex mutate` and
+   records each confirmed receipt. A failed delivery leaves collection
+   and screening available. Keep historical evidence after delivery.
+
+An external runner can invoke collect, screen and deliver in sequence.
+No running Mind session or dream pass is required.
 
 Start with one logical inbox consumer. Store a screening run's input IDs,
 policy version and model identity. Retrying a failed unit must preserve
@@ -121,25 +125,29 @@ access. Never take the executable or its arguments from observed text.
 ## Handoff to the current Cortex CLI
 
 The [Cortex memory contract](https://github.com/akasha-app/akasha-cortex/blob/main/docs/spec/memory.md)
-has no inbox reader. The caller owns admission and keeps the exact intended
-mutation until its receipt is recorded. Senses never opens the Cortex store.
+has no inbox reader. Senses owns the inbox and acts as the Cortex caller.
+It never opens the Cortex store.
 
-- For a selected fact, use an immutable keyed addition batch with stable
-  IDs and a source reference. Keep the key outside the reserved `md:`
-  namespace. After a lost response, resend the identical batch. A matching
-  receipt with `applied:false` also confirms success. A changed payload
-  under that key requires review. A candidate may instead be dismissed
-  without any Cortex write.
-- For a deliberate whole-file import, `akasha-cortex fragment` keys a file
-  by canonical path and stdin by content. Sending successive snapshots
-  through stdin creates independent documents. Use the original path only
-  for a separately authorized current-file import, where the caller can
-  inspect the generated batch before `mutate`. Never substitute a live file
-  for reviewed historical or filtered evidence.
-- Keep document versions in order. Cortex can accept an unseen older batch
-  as an edit. Stop on `source_changed` and require a fresh decision before
-  restoring a prior version. A missing file, an empty file or an exclusion
-  does not authorize retirement. Check each receipt in a partial stream.
+Admit a selection only when the configured policy permits delivery of all
+cited passages and their revisions remain available. Recheck before each
+attempt. If a passage becomes ineligible, withhold the entire selection.
+Do not let a model supply operations, keys or permissions.
+
+Senses builds one immutable `add` batch per selection. Mark the text as
+an observation summary and preserve attribution, available source time
+and uncertainty. An opaque `source` reference resolves in Senses to the
+exact passages and screening record. A valid citation establishes where
+to check a claim. It cannot establish that the summary is accurate.
+
+Persist the exact batch, stable memory ID and unique `senses:` key before
+the first attempt. A matching receipt with `applied:true` or `applied:false`
+completes delivery. After a missing or invalid receipt, retry the same
+batch without calling the model again. Stop on `source_changed` and surface
+the conflict. Never generate a replacement key to bypass it.
+
+Markdown follows the same observation path. A later edit or removal can
+produce new evidence. It cannot rewrite or retire an earlier memory.
+Whole-document synchronization through `fragment` is outside this flow.
 
 ## Implementation recommendation
 
