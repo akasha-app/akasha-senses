@@ -5,6 +5,9 @@ from pathlib import Path
 
 def source_files():
     paths = [*Path(".").glob("*.go"), Path("go.mod"), *Path("scripts").glob("*.py")]
+    paths.extend(path for name in ("flake.nix", "flake.lock", "justfile", "VERSION") if (path := Path(name)).exists())
+    for pattern in ("*.pl", "*.sh"):
+        paths.extend(Path("scripts").glob(pattern))
     for folder in ("internal", "cmd"):
         paths.extend(Path(folder).rglob("*.go"))
     if Path("go.sum").exists():

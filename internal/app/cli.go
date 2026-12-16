@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,7 +16,13 @@ import (
 	"github.com/akasha-app/akasha-senses/internal/runner"
 )
 
+var Version = "0.0.0-dev"
+
 func Run(args []string) error {
+	if len(args) == 1 && (args[0] == "version" || args[0] == "--version") {
+		_, err := fmt.Fprintln(os.Stdout, "akasha-senses "+Version)
+		return err
+	}
 	if len(args) == 0 {
 		return errors.New("usage: akasha-senses <collect|normalize|screen|rescreen|export|ingest|run|plan|status|read> --config FILE")
 	}

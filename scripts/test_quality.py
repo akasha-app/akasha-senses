@@ -6,6 +6,24 @@ from pathlib import Path
 import os
 
 class QualityTests(unittest.TestCase):
+    def test_source_digest_tracks_build_and_packaging_inputs(self):
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "go.mod").write_text("module example.test/senses\n")
+            try:
+                os.chdir(root)
+                for name in ("flake.nix", "flake.lock", "justfile", "VERSION", "scripts/package.pl"):
+                    with self.subTest(path=name):
+                        path = root / name
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text("before\n")
+                        before = source_digest()
+                        path.write_text("after\n")
+                        self.assertNotEqual(before, source_digest())
+            finally:
+                os.chdir(previous)
+
     def test_source_digest_tracks_nested_go_packages_and_paths(self):
         previous = Path.cwd()
         with tempfile.TemporaryDirectory() as directory:

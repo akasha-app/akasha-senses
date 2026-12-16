@@ -1,3 +1,8 @@
 /akasha-senses
 /.experiment/
 __pycache__/
+/.envrc
+/result
+/result-*
+/dist/
+/coverage.out
