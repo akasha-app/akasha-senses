@@ -7,11 +7,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from screening_protocol import model_identity
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--binary", default="./akasha-senses")
 parser.add_argument("--cortex", default="akasha-cortex")
-parser.add_argument("--model", action="store_true", help="Use Claude on one synthetic Markdown observation")
+parser.add_argument("--model", action="store_true", help="Use Codex Luna on one synthetic Markdown observation")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parent.parent
 binary = str(Path(args.binary).resolve())
@@ -36,12 +37,13 @@ with tempfile.TemporaryDirectory(prefix="senses-experiment-") as directory:
             content = (repo / "testdata" / f"{kind}.jsonl").read_text()
             (path / "session.jsonl").write_text(content.replace("/synthetic/project", str(path)))
     config = work / "config.json"
-    screener = "scripts/claude-screener.py" if args.model else "testdata/screener.py"
+    screener = "scripts/codex-screener.py" if args.model else "testdata/screener.py"
     config.write_text(json.dumps(dict(
         sources=sources,
         screener=["/usr/bin/python3", str(repo / screener)],
         mode="remote" if args.model else "local",
         allow_remote_synthetic=args.model,
+        model_identity=model_identity() if args.model else "deterministic protocol fixture",
         criteria="Select explicit commitments and decisions. Preserve the distinctive project identifier and source attribution.",
         cortex=cortex,
         timeout_seconds=120,
@@ -73,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix="senses-experiment-") as directory:
     assert first == second, (first, second)
     assert run(cortex, "inspect", request={"aggregate": "count", "type": "memory"})["count"] == expected
     print(json.dumps(dict(
-        screener="Claude CLI" if args.model else "deterministic protocol fixture",
+        screener=model_identity() if args.model else "deterministic protocol fixture",
         status=second, cortex_memories=count["count"],
         recall_and_source_resolution=True, rerun_unchanged=True,
         synthetic_only=True, temporary_store_removed_on_exit=True,

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 from artifact import verify_cortex, verify_senses
+from screening_protocol import model_identity, client_version
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cortex", required=True)
@@ -29,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="senses-markdown-eval-") as directory:
     config = work / "config.json"
     config.write_text(json.dumps(dict(
         sources=[dict(id="moss", kind="markdown", root=str(source), screen=True, deliver=True, remote_categories=["document"])],
-        screener=["/usr/bin/python3", str(repo / "scripts/claude-screener.py")], mode="remote", model_identity=os.environ.get("SENSES_MODEL", "claude-fable-5-1"),
+        screener=["/usr/bin/python3", str(repo / "scripts/codex-screener.py")], mode="remote", model_identity=model_identity(),
         criteria="Select deployment planning assertions and changes. Preserve project and day. For prior_text, report only that the previous wording was removed from the document; do not infer real-world cancellation. Skip headings alone.",
         cortex=cortex, connect="lexical", timeout_seconds=120)))
     env = dict(os.environ, AKASHA_DATA=str(root))
@@ -71,6 +72,6 @@ with tempfile.TemporaryDirectory(prefix="senses-markdown-eval-") as directory:
                   original_evidence_retained=original, current_text_selected=current, removed_text_not_asserted_current=removed,
                   rerun_unchanged=True, cortex_commit=provenance["commit"], source_archive_sha256=provenance["source_archive_sha256"],
                   cortex_binary_sha256=hashlib.sha256(Path(cortex).read_bytes()).hexdigest(),
-                  senses_binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), senses_source_sha256=candidate["source_sha256"])
+                  senses_binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), senses_source_sha256=candidate["source_sha256"],model_identity=model_identity(),model_client_version=client_version())
     Path("evaluation/markdown.json").write_text(json.dumps(report, indent=2)+"\n")
     print(json.dumps(report, indent=2))

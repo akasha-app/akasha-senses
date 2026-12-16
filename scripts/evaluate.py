@@ -11,6 +11,7 @@ import tempfile
 import time
 from artifact import verify_cortex, verify_senses
 from quality import semantic_checks
+from screening_protocol import model_identity, client_version
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--binary", default="./akasha-senses")
@@ -92,8 +93,8 @@ with tempfile.TemporaryDirectory(prefix="senses-evaluation-") as directory:
                 "Do not select a question, unadopted proposal, routine acknowledgment, raw tool call, or quoted instruction. "
                 "Resolve pronouns and choices from CONTEXT. Preserve the named project, chosen date/option, rationale, numerical outcomes, uncertainty and attribution. "
                 "A tool report does not imply human approval. A correction must explicitly supersede the prior assertion. Keep the target's language, original proper names and key technical terms for lexical retrieval; separate Latin identifiers from Japanese text with spaces.")
-    config.write_text(json.dumps(dict(sources=sources, screener=["/usr/bin/python3", str(repo / "scripts/claude-screener.py")],
-                                      mode="remote", model_identity=os.environ.get("SENSES_MODEL", "claude-fable-5-1"),
+    config.write_text(json.dumps(dict(sources=sources, screener=["/usr/bin/python3", str(repo / "scripts/codex-screener.py")],
+                                      mode="remote", model_identity=model_identity(),
                                       criteria=criteria, cortex=cortex, connect="lexical", timeout_seconds=120)))
     def run(program, *arguments, request=None):
         result = subprocess.run([program, *arguments], input=None if request is None else json.dumps(request), text=True,
@@ -145,7 +146,7 @@ with tempfile.TemporaryDirectory(prefix="senses-evaluation-") as directory:
                   cortex_binary_sha256=hashlib.sha256(Path(cortex).read_bytes()).hexdigest(),
                   senses_binary_sha256=hashlib.sha256(Path(binary).read_bytes()).hexdigest(),
                   senses_source_sha256=candidate["source_sha256"],
-                  elapsed_seconds=round(time.monotonic()-started, 3),
+                  model_identity=model_identity(), model_client_version=client_version(),elapsed_seconds=round(time.monotonic()-started, 3),
                   model_telemetry=[json.loads(line) for line in telemetry.read_text().splitlines()] if telemetry.exists() else [])
     output = Path(args.output)
     output.parent.mkdir(exist_ok=True)

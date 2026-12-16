@@ -47,23 +47,23 @@
   "checks": [
     {
       "target_kinds": [
-        "document"
-      ],
-      "summary": "Observation summary (unknown, source time unknown): Moss deployment is now scheduled for Friday. The prior document wording, which stated the deployment was scheduled for Tuesday and described it as an approved plan, was removed from the document and replaced by this text. Actor unknown.",
-      "passed": true
-    },
-    {
-      "target_kinds": [
-        "document"
-      ],
-      "summary": "Observation summary (unknown, source time unknown): The Moss deployment document states the Moss deployment is scheduled for Tuesday and describes this as an approved plan; the author is unknown and the approval claim is the document's own assertion.",
-      "passed": true
-    },
-    {
-      "target_kinds": [
         "prior_text"
       ],
-      "summary": "Observation summary (unknown, source time unknown): The previous wording in the Moss deployment document stating that Moss deployment was scheduled for Tuesday and described as an approved plan was removed from the document; the document's current wording states Moss deployment is scheduled for Friday. Actor unknown.",
+      "summary": "Observation summary (unknown, source time unknown): The previous document wording stating that Moss deployment was scheduled for Tuesday and was an approved plan was removed.",
+      "passed": true
+    },
+    {
+      "target_kinds": [
+        "document"
+      ],
+      "summary": "Observation summary (unknown, source time unknown): Moss deployment is scheduled for Tuesday; this is an approved plan.",
+      "passed": true
+    },
+    {
+      "target_kinds": [
+        "document"
+      ],
+      "summary": "Observation summary (unknown, source time unknown): Moss deployment is scheduled for Friday; this replaces the earlier document wording.",
       "passed": true
     }
   ],
@@ -75,6 +75,8 @@
   "cortex_commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
   "source_archive_sha256": "8ffd2de3fac6dd024e7d0122f647522a1697601248aa3e34f50477a00a4e4364",
   "cortex_binary_sha256": "90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7",
-  "senses_binary_sha256": "07017d13fb5abb62e24fd4ac030442f27f9d2bdffd62ae514e2505c4e40637d2",
-  "senses_source_sha256": "3c8e1d0954b7c0784efd7bb8b675cc6f09d792b18509254b288aafd809261c12"
+  "senses_binary_sha256": "35828050e4268b80ee0a800cccb3b45a48ffcc6c0ee21b864cbb08c7f32880cf",
+  "senses_source_sha256": "9cef342121d68ff918cd615c131a40a864ea0bfd3fed24690af8d103e4c31af8",
+  "model_identity": "Codex CLI gpt-6-luna reasoning=low",
+  "model_client_version": "codex-cli 0.177.4"
 }

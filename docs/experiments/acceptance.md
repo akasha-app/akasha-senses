@@ -12,7 +12,8 @@ All eight specification-and-experiment gates passed. The consolidated result is
 and all three final model-evaluation reports.
 
 - 47 Go test/subtest results passed with the real pinned Cortex, race checks,
-  formatting and `go vet`; four quality/artifact-checker tests passed.
+  formatting and `go vet`; four quality/artifact-checker tests and six Codex
+  adapter tests passed.
 - Primary conversation corpus: 13 cases, six selections, seven skips. Revised
   validation: six cases, four selections, two skips. There were no selection
   false positives/negatives in these final specified cases. Every selected case
@@ -21,17 +22,25 @@ and all three final model-evaluation reports.
   current Friday wording, original Tuesday evidence and removed prior wording
   remained distinct. Repeating the pass changed no completed work.
 - 1000 generated Markdown files (3,989,890 input bytes) were collected in five
-  200-file passes without duplicates. One measured run took 0.527 seconds for the
-  initial passes and 0.047 seconds for one replay pass. This is a local collection
+  200-file passes without duplicates. One measured run took 0.501 seconds for the
+  initial passes and 0.049 seconds for one replay pass. This is a local collection
   measurement, not a production performance guarantee.
 - Independent round 2 reported no substantive findings after the seven fixes.
   Its remaining condition was final artifact consistency; the completed
   acceptance check verifies that condition after all final reports were written.
+  The Luna migration received an additional no-findings static review in
+  `evaluation/luna-review.md`; actual CLI behavior is verified by the model runs.
 
 The real search miss caused by arbitrary translation is retained in the failure
 ledger. The reference policy now preserves target language, original names and
 key terms. The unchanged queries pass after that repair. These are validation
 results for specified cases, not untouched holdout or population-wide accuracy.
+
+The first Luna low run selected/skipped all primary targets correctly but produced
+one mixed Japanese/English correction for English-only evidence. That failed
+report is `evaluation/luna-low-initial.json`. The Codex adapter now makes the
+request's script restriction explicit and enforces it with both structured-output
+schema and a local response check. Selection labels and queries remain unchanged.
 
 ## Fixed dependencies and data
 
@@ -42,8 +51,12 @@ source archive to the binary digest. Evaluation checks that digest before runnin
 an unrelated binary is rejected. No shared checkout, target or distribution was
 modified. Text lookup and lexical associations are the tested retrieval modes.
 
-The external model is explicitly `claude-fable-5-1`; provider-reported identity
-and invocation metadata are retained in evaluation reports. Each experiment uses
+The reference screener is Codex CLI with `--model gpt-6-luna` and `low` reasoning.
+The requested model, reasoning effort, client version and returned usage are
+recorded explicitly; CLI usage does not independently attest the server's model
+identity. There is no automatic fallback. Prior Claude `claude-fable-5-1` results
+are retained in `evaluation/claude-baseline/` as historical comparison evidence.
+Each experiment uses
 a private temporary Senses/Cortex root. The model receives invented facts in
 recorded-format envelopes, never personal transcript contents. Local envelope
 inspection exports only format counts (`evaluation/native-shapes.json`).
@@ -106,7 +119,7 @@ python3 scripts/evaluate-markdown.py --cortex /tmp/senses-cortex-e6ddbfce/target
 python3 scripts/measure.py
 ```
 
-An authenticated Claude CLI is needed for model runs. Set `SENSES_CLAUDE` to its
+An authenticated Codex CLI is needed for model runs. Set `SENSES_CODEX` to its
 absolute path if not on PATH. Model calls are opt-in and have per-call limits;
 the reported usage is the provider's observation, not a contractual charge quote.
 

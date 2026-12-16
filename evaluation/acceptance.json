@@ -10,8 +10,8 @@
     "C8": "passed"
   },
   "all_passed": true,
-  "source_sha256": "3c8e1d0954b7c0784efd7bb8b675cc6f09d792b18509254b288aafd809261c12",
-  "senses_binary_sha256": "07017d13fb5abb62e24fd4ac030442f27f9d2bdffd62ae514e2505c4e40637d2",
+  "source_sha256": "9cef342121d68ff918cd615c131a40a864ea0bfd3fed24690af8d103e4c31af8",
+  "senses_binary_sha256": "35828050e4268b80ee0a800cccb3b45a48ffcc6c0ee21b864cbb08c7f32880cf",
   "cortex": {
     "commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
     "source_archive_sha256": "8ffd2de3fac6dd024e7d0122f647522a1697601248aa3e34f50477a00a4e4364",
@@ -33,6 +33,8 @@
     "isolated_target": true,
     "success": true
   },
+  "model_identity": "Codex CLI gpt-6-luna reasoning=low",
+  "model_client_version": "codex-cli 0.177.4",
   "contract_tests": 47,
   "conversation_cases": 19,
   "selected": 10,
@@ -44,8 +46,8 @@
     "input_bytes": 3989890,
     "per_pass_file_budget": 200,
     "initial_passes": 5,
-    "initial_collection_seconds": 0.527,
-    "one_replay_pass_seconds": 0.047,
+    "initial_collection_seconds": 0.501,
+    "one_replay_pass_seconds": 0.049,
     "store_bytes": 8511488,
     "duplicate_observations": 0,
     "synthetic_only": true,
@@ -57,7 +59,7 @@
     "primary-final.json",
     "validation-final.json",
     "markdown.json",
-    "review-round2.md"
+    "luna-review.md"
   ],
-  "limitation": "Bounded specification-and-experiment milestone; not a production release or population-wide screening-quality guarantee."
+  "limitation": "Bounded synthetic validation, not population-wide screening-quality or production-readiness proof."
 }

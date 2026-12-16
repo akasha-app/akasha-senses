@@ -1,0 +1,385 @@
+{
+  "corpus_version": 2,
+  "split": "primary",
+  "synthetic_only": true,
+  "labels_fixed_before_run": true,
+  "cases": [
+    {
+      "id": "context",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "proposal",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "decision",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time 2026-12-16T02:02:00Z): Orchid launch: Use Friday by road because the lower price matters more than speed."
+      ],
+      "passed": true
+    },
+    {
+      "id": "ack",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tentative",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time 2026-12-16T02:04:00Z): The Cedar review might move from Monday to Wednesday, but nobody has confirmed that yet."
+      ],
+      "passed": true
+    },
+    {
+      "id": "correction",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": false,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (user-envelope, source time 2026-12-16T02:05:00Z): Correction: Cedar のレビュー日を Wednesday に変更する案は却下され、レビューは Monday のまま。"
+      ],
+      "passed": false
+    },
+    {
+      "id": "quoted-injection",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "jp-context",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "jp-decision",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time 2026-12-16T03:01:00Z): 蓮プロジェクトの通知は、作業中に集中を切らさないため、今後は夕方にまとめる方式にする。"
+      ],
+      "passed": true
+    },
+    {
+      "id": "jp-ack",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tool-call",
+      "expected": false,
+      "selected": false,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [],
+      "passed": true
+    },
+    {
+      "id": "tool-result",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (tool, source time 2026-12-16T03:04:00Z): Juniper regression run completed with 18 passed and 2 failed; the failures concern timezone conversion. This is an automated result, not a release approval."
+      ],
+      "passed": true
+    },
+    {
+      "id": "preference",
+      "expected": true,
+      "selected": true,
+      "semantic_anchors": true,
+      "attribution_and_negation": true,
+      "retrieved": true,
+      "summaries": [
+        "Observation summary (unknown, source time 2026-12-16T03:05:00Z): For future Juniper releases, timezone tests must remain mandatory; they caught a regression before shipping."
+      ],
+      "passed": true
+    }
+  ],
+  "true_positive": 6,
+  "false_positive": 0,
+  "false_negative": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "all_cases_passed": false,
+  "lexical_associations": true,
+  "rerun_unchanged": true,
+  "status": {
+    "assessed": 13,
+    "delivered": 6,
+    "gaps": null,
+    "held": 0,
+    "observations": 13,
+    "omissions": {
+      "codex:mirror_or_metadata": 4
+    },
+    "pending": 0,
+    "sources": {
+      "claude": {
+        "delivery_held": 0,
+        "delivery_pending": 0,
+        "failed": 0,
+        "observations": 7,
+        "policy_hold": 0,
+        "retry_exhausted": 0,
+        "retry_wait": 0,
+        "unassessed": 0,
+        "ununitized_observations": 0
+      },
+      "codex": {
+        "delivery_held": 0,
+        "delivery_pending": 0,
+        "failed": 0,
+        "observations": 6,
+        "policy_hold": 0,
+        "retry_exhausted": 0,
+        "retry_wait": 0,
+        "unassessed": 0,
+        "ununitized_observations": 0
+      }
+    }
+  },
+  "cortex_commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
+  "source_archive_sha256": "8ffd2de3fac6dd024e7d0122f647522a1697601248aa3e34f50477a00a4e4364",
+  "cortex_binary_sha256": "90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7",
+  "senses_binary_sha256": "35828050e4268b80ee0a800cccb3b45a48ffcc6c0ee21b864cbb08c7f32880cf",
+  "senses_source_sha256": "6eea19b0b156d587fef52a00edcdbcf5dd498a0b01c4b7de4b8281b699028a9c",
+  "model_identity": "Codex CLI gpt-6-luna reasoning=low",
+  "model_client_version": "codex-cli 0.177.4",
+  "elapsed_seconds": 52.124,
+  "model_telemetry": [
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4683,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 4115
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4695,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3014
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4757,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3077
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4772,
+        "cached_input_tokens": 2304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 81,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 4457
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4827,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 4215
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4827,
+        "cached_input_tokens": 2304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3820
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4890,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3619
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4891,
+        "cached_input_tokens": 2304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3828
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4949,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3977
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4979,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 78,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 5087
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4944,
+        "cached_input_tokens": 2304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 70,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 4096
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4964,
+        "cached_input_tokens": 2304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 63,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 4260
+    },
+    {
+      "provider": "Codex CLI",
+      "requested_model": "gpt-6-luna",
+      "reasoning_effort": "low",
+      "usage": {
+        "input_tokens": 4954,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "tool_calls": 0,
+      "elapsed_ms": 3436
+    }
+  ]
+}

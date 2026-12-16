@@ -31,12 +31,20 @@ python3 scripts/evaluate-markdown.py --cortex /tmp/senses-cortex-e6ddbfce/target
 python3 scripts/measure.py
 ```
 
-This needs an authenticated `claude` executable. Set `SENSES_CLAUDE` to its
-path if necessary. The wrapper disables tools, MCP servers, customizations
-and session persistence, and uses an empty temporary working directory.
-The wrapper explicitly selects `claude-fable-5-1`. Experiments send only generated
+This needs an authenticated `codex` executable. Set `SENSES_CODEX` to its
+path if necessary. The wrapper uses an empty temporary working directory,
+ephemeral sessions, ignored user configuration/rules, zero project instruction
+bytes, disabled tool features and no approval prompts. Tool-use events are
+rejected. It explicitly selects `gpt-6-luna` with `low` reasoning. Override these
+with `SENSES_MODEL` and `SENSES_REASONING_EFFORT` when deliberately comparing models.
+The executable remains trusted code; the read-only sandbox is an additional
+restriction, not a guarantee against every form of external disclosure.
+Experiments send only generated
 facts and preserve summaries for review. The original failed label run and its
 correction are retained in [the label ledger](evaluation/label-decisions.md).
+The prior Claude results are retained in `evaluation/claude-baseline/` and the
+parent jj change. The active acceptance reports are generated with Codex Luna.
+The CLI settings are documented in the [official configuration sample](https://learn.chatgpt.com/docs/config-file/config-sample).
 
 ## Configure and run
 
@@ -73,6 +81,13 @@ an explicitly selected root. Nothing auto-discovers a home directory.
 requires explicit `remote_categories` for every source and content category,
 including context. The old `allow_remote_synthetic` flag grants no permission.
 The executable is trusted code; declaring it local does not sandbox it.
+
+For the reference Luna screener, set `screener` to
+`["python3", "/absolute/path/to/akasha-senses/scripts/codex-screener.py"]`,
+`mode` to `remote`, and `model_identity` to `Codex CLI gpt-6-luna reasoning=low`.
+Grant `remote_categories: ["document"]` on a synthetic Markdown source (and the
+corresponding message/tool categories on conversation sources). No global Codex
+model setting is changed.
 
 ```sh
 AKASHA_DATA=/absolute/private/experiment-data ./akasha-senses run --config config.json

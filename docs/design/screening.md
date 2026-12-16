@@ -3,6 +3,14 @@
 External command contract for [Senses v1](../spec.md).
 The command classifies supplied text. Senses controls which text leaves
 the store and which selections may enter Cortex.
+The reference external command is `scripts/codex-screener.py`, using Codex CLI
+`gpt-6-luna` with `low` reasoning. Other configured classifiers implement the same
+JSON contract. The optional legacy Claude wrapper is not the reference default.
+The Codex adapter also restricts generated summary scripts when every supplied
+passage lacks CJK/Hangul characters. It adds a response-schema pattern and checks
+the returned summary before emitting it. Japanese evidence remains supported.
+This is a specific original-script safeguard, not a general language/meaning
+verifier. Failed responses remain unfinished work under the normal retry rules.
 
 ## Selection policy
 

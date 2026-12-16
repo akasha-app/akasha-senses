@@ -54,8 +54,8 @@
   ],
   "tests_failed": [],
   "all_passed": true,
-  "source_sha256": "3c8e1d0954b7c0784efd7bb8b675cc6f09d792b18509254b288aafd809261c12",
-  "senses_binary_sha256": "07017d13fb5abb62e24fd4ac030442f27f9d2bdffd62ae514e2505c4e40637d2",
+  "source_sha256": "9cef342121d68ff918cd615c131a40a864ea0bfd3fed24690af8d103e4c31af8",
+  "senses_binary_sha256": "35828050e4268b80ee0a800cccb3b45a48ffcc6c0ee21b864cbb08c7f32880cf",
   "go_version": "go version go1.27.4 darwin/arm64",
   "cortex": {
     "commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
