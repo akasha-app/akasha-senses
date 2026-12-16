@@ -1,0 +1,5 @@
+{"type":"session_meta","payload":{"id":"codex-fixture","cwd":"/synthetic/project","source":"exec"}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Commitment: Frost launches Thursday"}]}}
+{"type":"event_msg","payload":{"type":"user_message","message":"Commitment: Frost launches Thursday"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-1","name":"exec_command","arguments":"{\"cmd\":\"cat plan.md\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-1","output":"Frost checklist is ready"}}

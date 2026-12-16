@@ -1,7 +1,8 @@
 # From observation to Cortex
 
 Working proposal for the [Senses goals](../concept.md). The command names
-describe a possible interface. No commands are implemented yet.
+describe the intended interface. An [experimental vertical slice](../experiments/vertical-slice.md)
+implements a subset; the complete behavior below is not yet implemented.
 
 ## Agreed scope
 
