@@ -147,7 +147,8 @@ func decodeNative(kind string, data []byte) (Record, error) {
 			switch b.Type {
 			case "thinking", "redacted_thinking":
 				result.Omit = "private_reasoning_compound"
-				return result, nil
+				// Retain call identities so omitted calls do not strand their results.
+				continue
 			case "text", "input_text", "output_text":
 				e.Kind = "message"
 				e.Text = b.Text

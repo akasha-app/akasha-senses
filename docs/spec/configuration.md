@@ -134,6 +134,12 @@ never consume pending work. `retry` cannot reset definitive held conflicts or
 reopen delivered operations. It preserves file, bytes, key, destination and
 binary binding; run `ingest` afterwards.
 
+Oversized raw items return a [body reference](reading.md) with bounded
+continuations. `read --source` also accepts those `senses://raw/` URIs. Status
+reports `delivery_exhausted` separately from pending delivery; those items
+retain their frozen operation and need an explicit retry allowance. They do not
+occupy the automatic delivery work slots of unrelated publications.
+
 A running command rechecks exclusions/stage grants before inference and commit.
 Changing behavior settings requires a restart. Policy tightening blocks future
 use and resolution; it does not retroactively erase already exported Cortex

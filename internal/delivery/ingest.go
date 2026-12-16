@@ -21,15 +21,42 @@ import (
 )
 
 func Ingest(ctx context.Context, s *storage.Store, c config.Config) error {
-	rows, err := s.Query("SELECT body FROM publications WHERE state IN ('exported','fragmenting','prepared','unknown','registered') ORDER BY id LIMIT ?", c.Runner.Publications)
+	sources, args := storage.List(c.SourceIDs(func(source config.Source) bool { return source.Deliver }))
+	states := "state IN ('exported','fragmenting','prepared','unknown','registered')"
+	exhausted, err := s.Query("SELECT COUNT(*) FROM publications JOIN delivery_attempts ON publication=publications.id WHERE "+states+" AND source IN "+sources+" AND attempts>=?", append(args, c.Screening.Attempts)...)
+	if err != nil {
+		return err
+	}
+	cursorRows, err := s.Query("SELECT value FROM meta WHERE key='delivery_cursor'")
+	if err != nil {
+		return err
+	}
+	cursor := ""
+	if len(cursorRows) > 0 {
+		cursor = cursorRows[0][0]
+	}
+	rows, err := s.Query("SELECT id FROM publications JOIN delivery_attempts ON publication=publications.id WHERE "+states+" AND source IN "+sources+" AND attempts<? ORDER BY CASE WHEN id>? THEN 0 ELSE 1 END,id LIMIT ?", append(args, c.Screening.Attempts, cursor, c.Runner.Publications)...)
 	if err != nil {
 		return err
 	}
 	var failures []error
+	if len(exhausted) > 0 && storage.Number(exhausted[0][0]) > 0 {
+		failures = append(failures, errors.New("delivery retry exhausted"))
+	}
 	for _, row := range rows {
+		bodies, err := s.Query("SELECT body FROM publications WHERE id=?", row[0])
+		if err != nil {
+			return err
+		}
+		if len(bodies) != 1 {
+			return errors.New("missing outbox publication")
+		}
 		var p model.Publication
-		if json.Unmarshal([]byte(row[0]), &p) != nil {
+		if json.Unmarshal([]byte(bodies[0][0]), &p) != nil {
 			return errors.New("corrupt outbox")
+		}
+		if _, err := s.Exec("INSERT INTO meta VALUES('delivery_cursor',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", p.ID); err != nil {
+			return err
 		}
 		current, err := config.Current(c)
 		if err != nil {

@@ -212,6 +212,11 @@ func (r *Runtime) Status() (map[string]int, error) {
 		}
 		counts[key] = int(storage.Number(rows[0][0]))
 	}
+	exhausted, err := r.Store.Query("SELECT COUNT(*) FROM publications JOIN delivery_attempts ON publication=publications.id WHERE state IN ('exported','fragmenting','prepared','unknown','registered') AND attempts>=?", r.Config.Screening.Attempts)
+	if err != nil {
+		return nil, err
+	}
+	counts["delivery_exhausted"] = int(storage.Number(exhausted[0][0]))
 	return counts, nil
 }
 func (r *Runtime) Plan() (map[string]any, error) {
@@ -224,6 +229,9 @@ func (r *Runtime) Plan() (map[string]any, error) {
 func (r *Runtime) Resolve(source string) (map[string]any, error) {
 	if err := r.refresh(); err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(source, "senses://raw/") {
+		return r.resolveRawBody(source)
 	}
 	if strings.HasPrefix(source, "senses://evidence/") {
 		id := strings.TrimPrefix(source, "senses://evidence/")

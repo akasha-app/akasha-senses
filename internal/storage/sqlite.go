@@ -214,6 +214,12 @@ var schema = []string{
 	"CREATE INDEX IF NOT EXISTS decisions_export ON decisions(exported,decision,document)",
 	"CREATE TABLE IF NOT EXISTS publications(id TEXT PRIMARY KEY,source TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,bytes INTEGER NOT NULL)",
 	"CREATE INDEX IF NOT EXISTS publications_pending ON publications(state,id)",
+	"CREATE INDEX IF NOT EXISTS publications_dispatch ON publications(state,source,id)",
+	"CREATE TABLE IF NOT EXISTS delivery_attempts(publication TEXT PRIMARY KEY REFERENCES publications(id) ON DELETE CASCADE,attempts INTEGER NOT NULL)",
+	"CREATE INDEX IF NOT EXISTS delivery_attempts_count ON delivery_attempts(attempts,publication)",
+	"CREATE TRIGGER IF NOT EXISTS publications_attempts_insert AFTER INSERT ON publications BEGIN INSERT INTO delivery_attempts VALUES(NEW.id,COALESCE(json_extract(NEW.body,'$.attempts'),0)); END",
+	"CREATE TRIGGER IF NOT EXISTS publications_attempts_update AFTER UPDATE OF body ON publications BEGIN INSERT INTO delivery_attempts VALUES(NEW.id,COALESCE(json_extract(NEW.body,'$.attempts'),0)) ON CONFLICT(publication) DO UPDATE SET attempts=excluded.attempts; END",
+	"INSERT OR IGNORE INTO delivery_attempts SELECT id,COALESCE(json_extract(body,'$.attempts'),0) FROM publications WHERE NOT EXISTS(SELECT 1 FROM delivery_attempts WHERE publication=publications.id)",
 	"CREATE TABLE IF NOT EXISTS admissions(raw_id TEXT NOT NULL,selector TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,destination TEXT NOT NULL,publication TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(raw_id,selector,start,end,destination))",
 	"CREATE TABLE IF NOT EXISTS cache(key TEXT PRIMARY KEY,body TEXT NOT NULL)",
 }

@@ -35,7 +35,8 @@ func Publications(s *storage.Store) ([]model.Publication, error) {
 	return values, nil
 }
 func Export(ctx context.Context, s *storage.Store, c config.Config) error {
-	rows, err := s.Query("SELECT DISTINCT document FROM decisions WHERE decision='keep' AND exported=0 ORDER BY document LIMIT ?", c.Runner.Publications)
+	sources, args := storage.List(c.SourceIDs(func(source config.Source) bool { return source.Deliver }))
+	rows, err := s.Query("SELECT DISTINCT document FROM decisions JOIN documents ON documents.id=decisions.document WHERE decision='keep' AND exported=0 AND source IN "+sources+" ORDER BY document LIMIT ?", append(args, c.Runner.Publications)...)
 	if err != nil {
 		return err
 	}

@@ -89,15 +89,19 @@ func Eligible(s *storage.Store, c config.Config, raw model.Raw) bool {
 	return err == nil && (len(rows) == 0 || rows[0][0] == "0")
 }
 func ReadRaw(s *storage.Store, c config.Config, id string) (model.Raw, bool) {
+	raw, _, ok := ReadRawBody(s, c, id)
+	return raw, ok
+}
+func ReadRawBody(s *storage.Store, c config.Config, id string) (model.Raw, string, bool) {
 	rows, err := s.Query("SELECT body FROM raw WHERE id=?", id)
 	if err != nil || len(rows) == 0 {
-		return model.Raw{}, false
+		return model.Raw{}, "", false
 	}
 	var raw model.Raw
 	if json.Unmarshal([]byte(rows[0][0]), &raw) != nil || !Eligible(s, c, raw) {
-		return raw, false
+		return raw, "", false
 	}
-	return raw, true
+	return raw, rows[0][0], true
 }
 func ReadBlock(s *storage.Store, c config.Config, id string) (model.Block, bool) {
 	rows, err := s.Query("SELECT body FROM blocks WHERE id=?", id)

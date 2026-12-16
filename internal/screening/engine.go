@@ -365,7 +365,13 @@ func (e *Engine) commit(lease string, request model.Request, items []pending, re
 				return err
 			}
 			for _, decision := range result.Decisions {
-				if _, err := tx.Exec("INSERT INTO decisions(target,document,decision,support,assessment) VALUES(?,?,?,?,?) ON CONFLICT(target) DO UPDATE SET document=excluded.document,decision=excluded.decision,support=excluded.support,assessment=excluded.assessment,exported=0", decision.Target, document.ID, decision.Decision, storage.JSON(decision.Support), assessment.ID); err != nil {
+				// An older view stays auditable without undoing a newer context's judgment.
+				if _, err := tx.Exec(`INSERT INTO decisions(target,document,decision,support,assessment)
+                    VALUES(?,?,?,?,?) ON CONFLICT(target) DO UPDATE SET
+                    document=excluded.document,decision=excluded.decision,support=excluded.support,
+                    assessment=excluded.assessment,exported=0
+                    WHERE (SELECT seq FROM documents WHERE id=excluded.document)
+                       >= (SELECT seq FROM documents WHERE id=decisions.document)`, decision.Target, document.ID, decision.Decision, storage.JSON(decision.Support), assessment.ID); err != nil {
 					return err
 				}
 			}

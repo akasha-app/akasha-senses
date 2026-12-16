@@ -11,6 +11,7 @@ import (
 
 	"github.com/akasha-app/akasha-senses/internal/codec"
 	"github.com/akasha-app/akasha-senses/internal/identity"
+	"github.com/akasha-app/akasha-senses/internal/model"
 	"github.com/akasha-app/akasha-senses/internal/policy"
 	"github.com/akasha-app/akasha-senses/internal/storage"
 )
@@ -92,16 +93,22 @@ func (r *Runtime) ReadPage(kind, token string, limit int) (Page, error) {
 	totalBytes := 0
 	for _, row := range rows {
 		var item any
+		var body string
 		allowed := false
 		if kind == "raw" {
-			item, allowed = policy.ReadRaw(r.Store, r.Config, row[1])
+			var raw model.Raw
+			raw, body, allowed = policy.ReadRawBody(r.Store, r.Config, row[1])
+			item = raw
 		} else {
 			item, allowed = policy.ReadBlock(r.Store, r.Config, row[1])
 		}
 		if allowed {
 			data, _ := json.Marshal(item)
 			if len(data) > 4<<20 {
-				return Page{}, errors.New("item exceeds page budget; use its evidence reference")
+				if kind != "raw" {
+					return Page{}, errors.New("item exceeds page budget")
+				}
+				data, _ = json.Marshal(rawBodyReference(row[1], body))
 			}
 			if totalBytes+len(data) > 4<<20 {
 				break

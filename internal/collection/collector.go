@@ -263,12 +263,15 @@ func Collect(ctx context.Context, s *storage.Store, c config.Config) error {
 				} else if policy.TextDenied(c, string(raw.Data)) {
 					reason = "content_denied"
 				}
-				for _, event := range record.Events {
-					if event.Kind == "tool_result" && (!calls[event.CallID] || callCounts[event.CallID] != 1) {
-						reason = "missing_call_policy"
-					}
-					if eventDenied(c, event, paths) || deniedCalls[event.CallID] {
-						reason = "event_denied"
+				if reason == "" {
+					for _, event := range record.Events {
+						if event.Kind == "tool_result" && (!calls[event.CallID] || callCounts[event.CallID] != 1) {
+							reason = "missing_call_policy"
+						}
+						if eventDenied(c, event, paths) || deniedCalls[event.CallID] {
+							reason = "event_denied"
+							break
+						}
 					}
 				}
 				if reason == "missing_call_policy" {

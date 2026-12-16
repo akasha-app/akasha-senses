@@ -28,7 +28,8 @@ type group struct {
 }
 
 func Normalize(ctx context.Context, s *storage.Store, c config.Config) error {
-	rows, err := s.Query("SELECT id FROM raw WHERE normalized=0 ORDER BY seq LIMIT ?", c.Runner.NormalizeRecords)
+	sources, args := storage.List(c.SourceIDs(func(source config.Source) bool { return source.Normalize }))
+	rows, err := s.Query("SELECT id FROM raw WHERE normalized=0 AND source IN "+sources+" ORDER BY seq LIMIT ?", append(args, c.Runner.NormalizeRecords)...)
 	if err != nil {
 		return err
 	}

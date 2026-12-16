@@ -156,6 +156,15 @@ func (c Config) Source(id string) (Source, bool) {
 	}
 	return Source{}, false
 }
+func (c Config) SourceIDs(enabled func(Source) bool) []string {
+	var ids []string
+	for _, source := range c.Sources {
+		if enabled(source) {
+			ids = append(ids, source.ID)
+		}
+	}
+	return ids
+}
 func (c Config) Digest() string { return identity.Of(c) }
 func (c Config) Canonicalized() Config {
 	c.Sources = append([]Source{}, c.Sources...)
