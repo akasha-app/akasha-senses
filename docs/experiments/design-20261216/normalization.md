@@ -1,3 +1,5 @@
+> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+
 # Normalization and context — revision 2
 
 Normalization includes common-format conversion and context assembly. Its output
@@ -7,7 +9,7 @@ importance or invent facts.
 This document also describes broader target behavior. The current implementation
 uses native turns and bounded same-object views; cross-file lineage, semantic
 revision diffs and idle timers are listed as limits in the
-[implementation ledger](../implementation-status.md).
+[implementation ledger](../../implementation-status.md).
 
 ## Representation
 

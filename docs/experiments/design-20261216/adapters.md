@@ -1,3 +1,5 @@
+> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+
 # Acquisition adapters — revision 2
 
 Adapters supply raw data to the collector. Common contextual documents are

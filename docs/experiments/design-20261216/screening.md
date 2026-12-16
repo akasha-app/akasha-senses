@@ -1,3 +1,5 @@
+> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+
 # Owned bulk screening — revision 2
 
 Screening is Senses' core function. Its input is the
@@ -8,7 +10,7 @@ into persistent keep/drop/defer decisions.
 The implemented path uses per-view retry caps and known byte overhead plus
 transport headroom. Automatic bisection/shared-family retries and exact provider
 token accounting below remain target extensions; see the
-[implementation ledger](../implementation-status.md).
+[implementation ledger](../../implementation-status.md).
 
 ## Decision unit
 

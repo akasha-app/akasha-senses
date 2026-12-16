@@ -1,7 +1,7 @@
 # Native format coverage
 
 > Historical revision-1 decoder coverage, not the revision-2 normalizer contract.
-> The [new normalization design](design/normalization.md) explicitly separates
+> The [new normalization design](experiments/design-20261216/normalization.md) explicitly separates
 > raw acquisition, host roles, contextual documents and selection.
 
 The local envelope audit is `evaluation/native-shapes.json`: three recently

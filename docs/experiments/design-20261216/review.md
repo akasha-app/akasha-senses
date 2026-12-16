@@ -1,3 +1,5 @@
+> Historical design working notes, captured on 2026-12-16. This is not the current specification; see [the specification index](../../spec/README.md).
+
 # Revision-2 design review record
 
 Status: local author review and contract checks completed. Independent model
@@ -51,4 +53,4 @@ were performed instead. No independent no-findings claim is made.
 
 The implementation, provider behavior, bulk metrics and real-data usefulness
 remain unverified for revision 2. See the
-[acceptance plan](../experiments/redesign-acceptance.md).
+[acceptance plan](../redesign-acceptance.md).

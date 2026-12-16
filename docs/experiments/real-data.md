@@ -1,7 +1,7 @@
 # Real development-log evaluation
 
 > The revision-1 local baseline below is historical preparation. The new local
-> capture is described separately for the [new architecture](../design/architecture.md).
+> capture is described separately for the [new architecture](design-20261216/architecture.md).
 > No remote real-data inference was performed in this attempt.
 
 Status: local preparation and raw-search baseline complete. Remote screening and

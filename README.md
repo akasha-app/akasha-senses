@@ -1,63 +1,96 @@
 # Akasha Senses
 
-Senses collects raw activity through adapters, normalizes it with context, and
-owns bulk screening with rules and optional LLM inference. Selected original
-Markdown goes through Cortex's `fragment` and `mutate` commands.
+Senses selects contextual activity evidence for Akasha Cortex.
 
-The root executable implements revision 2. The earlier summary-based experiment
-is isolated in `internal/legacy` and `cmd/senses-prototype`; its results are
-historical and do not establish revision-2 selection quality.
+It collects permitted raw activity, normalizes it with context, and owns bulk
+screening through rules and optional LLM inference. Selected original passages
+reach Cortex through its fragment/mutate interface. Cortex owns memory
+fragmentation, storage, associations and recall.
 
-Read the [concept](docs/concept.md), [specification](docs/spec.md),
-[architecture](docs/design/architecture.md),
-[configuration](docs/configuration.md), [package guide](docs/packages.md), and
-[implementation/evidence ledger](docs/implementation-status.md).
+## Develop
 
-## Build and test
-
-Requires Go 1.26+, CGO, a C compiler and SQLite development headers. There are
-no third-party Go modules. macOS Command Line Tools supply SQLite.
+Tools come from the locked Nix devShell. Copy `.envrc.sample` to `.envrc` and
+run `direnv allow`, or enter the environment explicitly:
 
 ```sh
-go build -o akasha-senses .
-go test ./...
-go test -race ./...
-go vet ./...
-SENSES_TEST_CORTEX=/absolute/path/to/akasha-cortex go test ./internal/runner
+nix develop
+just build
+just ci
 ```
 
-The integration tests use private temporary stores. Set `SENSES_TEST_CORTEX` to
-include real `fragment`/`mutate`, search, replay and lost-receipt tests. The
-10,000-target test uses a mechanical provider: it validates batching and resume,
-not LLM quality. `go test -short ./...` skips that workload.
+`just ci` is the local and CI quality gate. It checks formatting, static analysis,
+tests, the Nix package and release packaging without invoking a remote model.
+`just fmt` formats the tree. No Go module dependencies are required; SQLite is
+linked through CGO. The flake supports Linux x86_64/ARM64 and macOS ARM64.
 
-## Run
+## Try it locally
 
-Create an explicit version-2 [configuration](docs/configuration.md) and a fresh,
-private absolute `AKASHA_DATA` root. Sources and all four stage permissions are
-explicit; no home-directory discovery or per-item approval is part of Senses.
+Create a private directory for a small experiment, put a Markdown note such as
+`The winter exhibition will use white paper.` under your chosen source directory,
+and save this configuration with absolute paths:
+
+```json
+{
+  "version": 2,
+  "sources": [{
+    "id": "notes",
+    "kind": "markdown",
+    "root": "/absolute/path/to/notes",
+    "collect": true,
+    "normalize": true,
+    "screen": true,
+    "deliver": false
+  }],
+  "screening": {
+    "default": "drop",
+    "rules": [{"contains": "winter exhibition", "decision": "keep"}]
+  },
+  "storage": {"quota_bytes": 268435456}
+}
+```
 
 ```sh
 export AKASHA_DATA=/absolute/path/to/private-experiment
 ./akasha-senses plan --config /absolute/path/to/config.json
 ./akasha-senses run --config /absolute/path/to/config.json
-./akasha-senses status --config /absolute/path/to/config.json
 ./akasha-senses read --config /absolute/path/to/config.json --kind normalized --limit 20
 ```
 
-`run` performs one bounded pass. Repeat it to drain a backlog. Collection,
-normalization, screening, export and ingestion also run independently.
-Model-free rules run locally. The optional Codex inference profile explicitly
-uses `gpt-6-luna` with `low` reasoning, and requires remote category grants. The
-LLM returns IDs and decisions, never a replacement summary.
+This example uses local rules and leaves Cortex delivery disabled. To ingest,
+configure a compatible Cortex executable and destination instance, enable
+`deliver`, then export and ingest. See the full
+[configuration and CLI](docs/spec/configuration.md). Use a fresh experiment root;
+legacy Senses stores require explicit reconciliation.
 
-## Reproducing the earlier experiment
+The optional model profile is Codex CLI `gpt-6-luna` with `low` reasoning. Remote
+inference requires explicit source/category grants. The model returns decisions
+and evidence IDs, not replacement memories. Normal operation has no per-item
+approval step.
+
+## Verify Cortex integration
 
 ```sh
-go build -o /tmp/senses-prototype ./cmd/senses-prototype
+just integration /absolute/path/to/pinned/akasha-cortex
 ```
 
-Use the [prototype configuration](docs/experiments/prototype-configuration.md)
-and an independent data root. Old evaluation scripts and
-[acceptance reports](docs/experiments/acceptance.md) describe revision 1. Never
-migrate old summaries into the new raw-evidence tables implicitly.
+This uses private temporary stores and includes actual fragment/mutate, recall,
+original-source lookup and lost-receipt recovery. Ordinary `just ci` skips these
+external-binary tests unless `SENSES_TEST_CORTEX` is set. Cortex `v0.1.0` lacks
+the required keyed protocol; the recorded experiment pins a later commit.
+
+The 10,000-target mechanical workload validates batching and restart behavior.
+[Recorded experiments](docs/experiments/README.md) distinguish that evidence
+from generated-model fixtures and the incomplete real-data utility study.
+Historical reports do not attest to the current source tree.
+
+## Read more
+
+- [Concept](docs/concept.md): purpose and principles.
+- [Specification](docs/spec/README.md): user-visible promises and configuration.
+- [ADRs](docs/adr/README.md): significant decisions and their reasons.
+- [Contributing](CONTRIBUTING.md): development and release procedures.
+- [Current limits](docs/spec/limits.md): supported scope and constraints.
+
+## License
+
+[MIT](LICENSE), copyright Alisue.

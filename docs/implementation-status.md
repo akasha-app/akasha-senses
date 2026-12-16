@@ -1,5 +1,7 @@
 # Implementation status and migration
 
+> The recorded validation belongs to its candidate hashes. Current checks run through `just ci`; historical reports do not attest to the current tree.
+
 The root executable now runs the revision-2 pipeline. The previous runtime is
 isolated under `internal/legacy` and `cmd/senses-prototype`. Its historical
 results are preserved and are not evidence for this implementation.
