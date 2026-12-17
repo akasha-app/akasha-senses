@@ -60,9 +60,4 @@ live in `docs/adr/`.
 
 ## Topics
 
-- [Collection and contextual evidence](collection.md)
-- [Screening](screening.md)
-- [Cortex ingestion and provenance](cortex.md)
-- [Reading evidence](reading.md)
-- [Configuration and CLI](configuration.md)
-- [Current limits](limits.md)
+- [Changes for agents](changes.md)

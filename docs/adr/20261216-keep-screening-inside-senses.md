@@ -1,6 +1,7 @@
 # Keep screening inside Senses
 
-Status: Accepted
+Status: Superseded by
+[20261218-leave-relevance-judgment-to-the-agent.md](20261218-leave-relevance-judgment-to-the-agent.md)
 
 ## Context
 

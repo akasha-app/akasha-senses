@@ -8,8 +8,8 @@ import (
 )
 
 func main() {
-	if err := app.Run(os.Args[1:]); err != nil {
-		json.NewEncoder(os.Stderr).Encode(map[string]string{"error": err.Error()})
+	if err := app.Run(os.Args[1:], os.Stdout); err != nil {
+		json.NewEncoder(os.Stderr).Encode(map[string]string{"error": app.Code(err)})
 		os.Exit(1)
 	}
 }
