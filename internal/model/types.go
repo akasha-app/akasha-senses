@@ -19,6 +19,7 @@ type Raw struct {
 	Boundary      int64    `json:"boundary"`
 	Tools         []string `json:"tools,omitempty"`
 	Guard         string   `json:"guard,omitempty"`
+	Guards        []string `json:"guards,omitempty"`
 	LocationKnown bool     `json:"location_known"`
 }
 
@@ -68,6 +69,7 @@ type InputBlock struct {
 	Observed   string   `json:"observed,omitempty"`
 	Tool       string   `json:"tool,omitempty"`
 	CallID     string   `json:"call_id,omitempty"`
+	NativeID   string   `json:"native_id,omitempty"`
 	ParentID   string   `json:"parent_id,omitempty"`
 	Required   []string `json:"required,omitempty"`
 	Missing    bool     `json:"missing,omitempty"`

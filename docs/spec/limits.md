@@ -17,7 +17,9 @@ batch bisection is not implemented.
 The storage quota accounts for retained bodies and exported Markdown, not all
 SQLite indexes, journals or filesystem allocation. Additional disk headroom is
 required. There is no automatic retention, legacy-store migration, upgrade
-reconciliation or retraction of already delivered Cortex memories.
+reconciliation or retraction of already delivered Cortex memories. Older
+compound tool results with incomplete call guards are withheld from further use
+rather than treated as policy-safe.
 
 Generated fixtures and candidate-bound experiments do not establish personal
 activity usefulness, long-term relevance or sustained model throughput. The

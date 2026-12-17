@@ -15,7 +15,7 @@ import (
 	"github.com/akasha-app/akasha-senses/internal/storage"
 )
 
-const Version = "context-v2.1"
+const Version = "context-v2.2"
 
 type group struct {
 	source, object string
@@ -107,7 +107,10 @@ func Normalize(ctx context.Context, s *storage.Store, c config.Config) error {
 						}
 					}
 					if len(b.Required) == 0 {
-						previous, _ := s.Query("SELECT body FROM blocks WHERE source=? AND object=? AND generation=? AND call_id=? ORDER BY seq DESC LIMIT 8", b.Source, b.Object, b.Generation, b.CallID)
+						previous, err := s.Query("SELECT body FROM blocks WHERE source=? AND object=? AND generation=? AND boundary=? AND call_id=? ORDER BY seq DESC LIMIT 8", b.Source, b.Object, b.Generation, b.Boundary, b.CallID)
+						if err != nil {
+							return err
+						}
 						for _, p := range previous {
 							var candidate model.Block
 							if json.Unmarshal([]byte(p[0]), &candidate) == nil && candidate.Kind == "tool_call" {
@@ -118,10 +121,29 @@ func Normalize(ctx context.Context, s *storage.Store, c config.Config) error {
 					b.Missing = len(b.Required) == 0
 				}
 				if b.ParentID != "" {
-					for i := len(g.blocks) - 1; i >= 0; i-- {
-						if g.blocks[i].NativeID == b.ParentID {
-							b.Required = appendUnique(b.Required, g.blocks[i].ID)
+					available := append(append([]model.Block{}, g.previous...), g.blocks...)
+					found := false
+					for i := len(available) - 1; i >= 0; i-- {
+						if available[i].NativeID == b.ParentID {
+							b.Required = appendUnique(b.Required, available[i].ID)
+							found = true
 							break
+						}
+					}
+					if !found {
+						previous, err := s.Query("SELECT body FROM blocks WHERE source=? AND object=? AND generation=? AND boundary=? ORDER BY seq DESC LIMIT 128", b.Source, b.Object, b.Generation, b.Boundary)
+						if err != nil {
+							return err
+						}
+						for _, row := range previous {
+							var parent model.Block
+							if json.Unmarshal([]byte(row[0]), &parent) != nil {
+								return errors.New("corrupt normalized block")
+							}
+							if parent.NativeID == b.ParentID {
+								b.Required = appendUnique(b.Required, parent.ID)
+								break
+							}
 						}
 					}
 				}

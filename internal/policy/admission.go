@@ -72,6 +72,15 @@ func Eligible(s *storage.Store, c config.Config, raw model.Raw) bool {
 	if PathDenied(c, source.Root) || TextDenied(c, string(raw.Data)) || TextDenied(c, raw.Guard) {
 		return false
 	}
+	// Older compound results retained only their last call's guard.
+	if raw.Guard != "" && len(raw.Tools) > 1 && len(raw.Guards) == 0 {
+		return false
+	}
+	for _, guard := range raw.Guards {
+		if TextDenied(c, guard) {
+			return false
+		}
+	}
 	for _, tool := range raw.Tools {
 		if ToolDenied(c, tool) {
 			return false

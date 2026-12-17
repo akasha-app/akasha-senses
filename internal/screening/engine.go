@@ -113,7 +113,9 @@ func (e *Engine) Run(ctx context.Context, rescreen bool) error {
 			}
 		}
 		if len(targets) == 0 {
-			e.finish(d.ID)
+			if err := e.finish(d.ID); err != nil {
+				return err
+			}
 			continue
 		}
 		input.Targets = targets
@@ -268,7 +270,7 @@ func (e *Engine) input(d model.Document, c config.Config) (model.InputDocument, 
 		if contains(d.Prior, id) {
 			kind = "prior_text"
 		}
-		input.Blocks = append(input.Blocks, model.InputBlock{ID: b.ID, Role: role, Kind: kind, Actor: b.Actor, Text: b.Text, SourceTime: b.SourceTime, Observed: b.Observed, Tool: b.Tool, CallID: b.CallID, ParentID: b.ParentID, Required: b.Required, Missing: b.Missing})
+		input.Blocks = append(input.Blocks, model.InputBlock{ID: b.ID, Role: role, Kind: kind, Actor: b.Actor, Text: b.Text, SourceTime: b.SourceTime, Observed: b.Observed, Tool: b.Tool, CallID: b.CallID, NativeID: b.NativeID, ParentID: b.ParentID, Required: b.Required, Missing: b.Missing})
 	}
 	return input, true
 }
@@ -390,16 +392,35 @@ func (e *Engine) commit(lease string, request model.Request, items []pending, re
 		return nil
 	})
 }
-func (e *Engine) finish(id string) {
-	rows, _ := e.Store.Query("SELECT COUNT(*) FROM decisions WHERE document=?", id)
-	document, _ := e.Store.Query("SELECT body FROM documents WHERE id=?", id)
-	if len(rows) > 0 && len(document) > 0 {
-		var d model.Document
-		json.Unmarshal([]byte(document[0][0]), &d)
-		if storage.Number(rows[0][0]) == int64(len(d.Targets)) {
-			e.Store.Exec("UPDATE documents SET state=CASE WHEN EXISTS(SELECT 1 FROM decisions WHERE document=? AND decision='defer') THEN 'deferred' ELSE 'done' END,failure=NULL WHERE id=?", id, id)
+func (e *Engine) finish(id string) error {
+	document, err := e.Store.Query("SELECT body FROM documents WHERE id=?", id)
+	if err != nil {
+		return err
+	}
+	if len(document) != 1 {
+		return errors.New("missing normalized document")
+	}
+	var d model.Document
+	if json.Unmarshal([]byte(document[0][0]), &d) != nil {
+		return errors.New("corrupt normalized document")
+	}
+	// A newer contextual view may own a target's current decision.
+	slots, args := storage.List(d.Targets)
+	rows, err := e.Store.Query("SELECT decision FROM decisions WHERE target IN "+slots, args...)
+	if err != nil {
+		return err
+	}
+	if len(rows) != len(d.Targets) {
+		return nil
+	}
+	state := "done"
+	for _, row := range rows {
+		if row[0] == "defer" {
+			state = "deferred"
 		}
 	}
+	_, err = e.Store.Exec("UPDATE documents SET state=?,failure=NULL WHERE id=?", state, id)
+	return err
 }
 func Validate(data []byte, request model.Request, limit int, response *model.Response) error {
 	if len(data) == 0 || len(data) > limit || codec.Decode(data, response) != nil || response.Version != 2 {

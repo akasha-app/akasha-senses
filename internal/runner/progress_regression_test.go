@@ -284,6 +284,15 @@ func TestProgressRescreenDoesNotRegressResolvedTargetByResponseOrder(t *testing.
 	if after[0][0] != "drop" {
 		t.Fatal("latest view could not be reassessed")
 	}
+	r.Config.Screening.Default = "keep"
+	progressStages(t, func(ctx context.Context) error { return r.Screen(ctx, true) })
+	for i := 0; i < 2; i++ {
+		progressStages(t, func(ctx context.Context) error { return r.Screen(ctx, false) })
+	}
+	status, err := r.Status()
+	if err != nil || status["pending"] != 0 {
+		t.Fatal("superseded rule views remained pending", err, status)
+	}
 }
 func TestProgressExhaustedDeliveryDoesNotStarveOtherPublication(t *testing.T) {
 	actual := os.Getenv("SENSES_TEST_CORTEX")

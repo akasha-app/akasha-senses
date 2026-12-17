@@ -298,7 +298,7 @@ func Collect(ctx context.Context, s *storage.Store, c config.Config) error {
 					}
 					if event.Kind == "tool_result" {
 						call := callEvents[event.CallID]
-						raw.Guard = call.Text
+						raw.Guards = append(raw.Guards, call.Text)
 						raw.Tools = append(raw.Tools, call.Tool)
 						raw.Paths = append(raw.Paths, policy.Paths([]byte(call.Text))...)
 						raw.Paths = append(raw.Paths, policy.RelativePaths(call.Text, paths)...)
