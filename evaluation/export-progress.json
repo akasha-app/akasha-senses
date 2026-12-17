@@ -1,0 +1,36 @@
+{
+  "scope": "export progress past held evidence",
+  "gate": "just ci with SENSES_TEST_CORTEX",
+  "all_passed": true,
+  "source_sha256": "25a19af3d7a2c1afec2eda12d44408630d67e71811dd1a8efe01073e0f12df87",
+  "senses_binary_sha256": "3c7a6790c6e29480285fd52872569323c270bd0f84e9585d3a8871d3f82de911",
+  "regressions": [
+    "one and two policy holds cannot monopolize the export page",
+    "progress survives restart",
+    "regrant resumes held evidence without duplicate publications"
+  ],
+  "remote_models_invoked": false,
+  "github_ci_executed": false,
+  "linux_runtime_executed_locally": false,
+  "cortex": {
+    "commit": "e6ddbfce29227184991340df66ddb0ba4476e871",
+    "source_archive_sha256": "8ffd2de3fac6dd024e7d0122f647522a1697601248aa3e34f50477a00a4e4364",
+    "binary_sha256": "90f0634714f819a6b6d1d5661ec6fbfbd17f8be3ca6c935fce8f6bbb2ca7e9d7",
+    "binary": "/private/tmp/senses-cortex-e6ddbfce/target/release/akasha-cortex",
+    "command": [
+      "nix",
+      "develop",
+      "/private/tmp/senses-cortex-e6ddbfce",
+      "--command",
+      "cargo",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--no-default-features"
+    ],
+    "features": "no-default-features; lexical search",
+    "isolated_target": true,
+    "success": true
+  }
+}

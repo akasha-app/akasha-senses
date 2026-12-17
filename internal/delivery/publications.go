@@ -36,13 +36,25 @@ func Publications(s *storage.Store) ([]model.Publication, error) {
 }
 func Export(ctx context.Context, s *storage.Store, c config.Config) error {
 	sources, args := storage.List(c.SourceIDs(func(source config.Source) bool { return source.Deliver }))
-	rows, err := s.Query("SELECT DISTINCT document FROM decisions JOIN documents ON documents.id=decisions.document WHERE decision='keep' AND exported=0 AND source IN "+sources+" ORDER BY document LIMIT ?", append(args, c.Runner.Publications)...)
+	cursorRows, err := s.Query("SELECT value FROM meta WHERE key='export_cursor'")
+	if err != nil {
+		return err
+	}
+	cursor := ""
+	if len(cursorRows) > 0 {
+		cursor = cursorRows[0][0]
+	}
+	rows, err := s.Query("SELECT DISTINCT document FROM decisions JOIN documents ON documents.id=decisions.document WHERE decision='keep' AND exported=0 AND source IN "+sources+" ORDER BY CASE WHEN document>? THEN 0 ELSE 1 END,document LIMIT ?", append(args, cursor, c.Runner.Publications)...)
 	if err != nil {
 		return err
 	}
 	var failures []error
 	for _, row := range rows {
 		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Holds must remain resumable without occupying every subsequent work page.
+		if _, err := s.Exec("INSERT INTO meta VALUES('export_cursor',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", row[0]); err != nil {
 			return err
 		}
 		current, err := config.Current(c)
