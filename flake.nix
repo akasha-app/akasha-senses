@@ -1,5 +1,5 @@
 {
-  description = "Contextual activity screening for Akasha Cortex";
+  description = "Change feed of personal sources for agents using Akasha";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
@@ -54,6 +54,7 @@
                 ./go.mod
                 ./main.go
                 ./internal
+                ./skills
               ];
             };
             vendorHash = null;
@@ -68,7 +69,7 @@
             ];
             doCheck = false;
             meta = {
-              description = "Contextual activity screening for Akasha Cortex";
+              description = "Change feed of personal sources for agents using Akasha";
               homepage = "https://github.com/akasha-app/akasha-senses";
               license = pkgs.lib.licenses.mit;
               mainProgram = "akasha-senses";
@@ -90,8 +91,6 @@
               pkgs.nixfmt
               pkgs.pkg-config
               pkgs.sqlite
-              # Preserve the existing local evaluation and test tooling.
-              pkgs.python3
               # Packaging scripts are independent of a Python installation.
               pkgs.perl
               pkgs.deno
@@ -105,7 +104,6 @@
             ]
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ];
             CGO_ENABLED = "1";
-            PYTHONDONTWRITEBYTECODE = "1";
             SENSES_RELEASE_CC =
               if pkgs.stdenv.hostPlatform.isLinux then
                 "${pkgs.pkgsStatic.stdenv.cc}/bin/${pkgs.pkgsStatic.stdenv.cc.targetPrefix}cc"

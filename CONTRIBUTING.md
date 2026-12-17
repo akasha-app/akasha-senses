@@ -16,24 +16,21 @@ just ci
 ```
 
 `just ci` is the only quality gate. CI loads the same devShell and runs that
-recipe on every supported release platform. It never calls a remote model. To
-include a compatible external Cortex binary, run
-`just integration /absolute/path/to/akasha-cortex`; it sets the integration
-fixture for the same gate. Original external data must stay in ignored private
-storage. Use generated fixtures for routine tests.
+recipe on every supported release platform. It never reads personal sources or
+calls a model. Tests use generated fixtures in temporary directories.
 
-New source adapters acquire raw data in their own files; format decoders handle
-native envelopes separately. Keep screening and delivery source-independent.
-Meaningful behavior changes begin with a failing contract test. Do not move
-native mapping tables or implementation algorithms into the specification.
+A new session format belongs in `internal/sessions`; a new kind of source
+belongs in `internal/feed` and reports the same change shapes. A remote service
+becomes an adapter of its own. Meaningful behavior changes begin with a failing
+test. Do not move native mapping tables or algorithms into the specification.
 
 ## Documentation
 
 [Concept](docs/concept.md) describes purpose. [ADRs](docs/adr/README.md) record
 one durable decision and why. [Spec](docs/spec/README.md) describes what users
 and integrations can rely on, including the configuration format they write.
-Tests express the detailed what; code expresses how. Historical working notes
-and candidate-bound evidence belong under experiments/evaluation.
+Tests express the detailed what; code expresses how. The bundled agent skill
+lives in `skills/`.
 
 ## Release
 

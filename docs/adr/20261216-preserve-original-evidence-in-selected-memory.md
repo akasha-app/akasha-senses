@@ -1,6 +1,7 @@
 # Preserve original evidence in selected memory
 
-Status: Accepted
+Status: Superseded by
+[20261218-return-changes-to-the-calling-agent-instead-of-writing-to-cortex.md](20261218-return-changes-to-the-calling-agent-instead-of-writing-to-cortex.md)
 
 ## Context
 

@@ -1,34 +1,83 @@
 # Akasha Senses
 
-Senses turns activity into contextual evidence that Cortex can remember. It is
-for people who want useful continuity across their conversations and work
-without reviewing every log entry themselves.
+**Design goals.** The [local prototype](spec/changes.md) implements a subset.
 
-Cortex fragments, stores, relates and recalls memories. Mind decides how to act.
-Archive holds human-readable records. Senses owns the input and selection of
-observations, and can run without Mind.
+## What it is
 
-## Principles
+Akasha helps one person delegate decisions as their circumstances change. Senses
+tells an agent what changed. It is a standalone Go CLI that Claude Code and
+Codex can call directly. Like Cortex, it works offline, without a running
+service or a model account.
 
-- Preserve the original observation, its attribution, uncertainty and context.
-- Collect through adapters; normalize data and assemble context together.
-- Own selection inside Senses. Rules and LLM inference help it judge large
-  backlogs; an inference adapter does not own the screening workflow.
-- Let Cortex own memory fragmentation and associations.
-- Operate within explicit source and model permissions, without per-item review.
-- Distinguish irrelevance, missing context, policy denial and execution failure.
+Imagine the same fictional print studio. Its proofs normally go on blue paper,
+and the winter show's exhibition copies switch to white. One morning the pickup
+for proof PX-17 moves a day earlier in the shared calendar. The next time the
+agent asks Senses, it receives that event, its old and new times and where it
+came from. It recalls from Cortex that coated reed stock needs overnight drying,
+records the new pickup time and warns the person. Senses did not decide that the
+move mattered. It made sure the agent saw it without fetching the calendar
+again.
 
-Selection includes events, constraints, outcomes, preferences, corrections and
-uncertain plans. It is not limited to decisions and commitments. A stored claim
-is neither verified truth nor permission to act.
+## Who it is for
 
-A conversation may discuss blue paper, propose white for a winter exhibition,
-and accept that exception. Useful memory preserves that scope and the passages
-needed to understand it, rather than turning it into a rule to always use white.
+One person whose agents act for them over time. An agent needs a small, complete
+answer to "what changed since I last looked?" and a way to cite where each
+change came from. The person needs private material kept out of the answer and
+needs to trust that no change is silently skipped.
 
-## Scope
+## When a caller needs changes
 
-The initial product runs on one person's local machine, with explicitly chosen
-Claude Code logs, Codex logs and Markdown directories. It provides a CLI for an
-external scheduler. It does not execute actions, coordinate multiple devices,
-provide a GUI, predict all future relevance or securely erase prior disclosures.
+| Moment                  | Caller and setting                                 | Exchange and purpose                                                                                    |
+| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| On a schedule           | An authorized agent started by the person's runner | Read unacknowledged changes. Recall what each affects, record what matters in Cortex, then acknowledge. |
+| After working elsewhere | An interactive agent starting a session            | Learn what moved in mail, chat or another agent's session before continuing a task.                     |
+| When a source is added  | The person editing the source list                 | Name the account or directory. Senses fetches it itself and compares each run with the previous one.    |
+
+For example, a Codex session ended with "use matte coating for PX-17". A later
+Claude Code session reads that appended entry before it drafts the order,
+instead of repeating the old assumption.
+
+Skip Senses when the current request already names its facts. Senses reports
+what changed in the sources it was given. It cannot say whether a change
+matters, whether it is true or whether to act on it.
+
+## Boundaries
+
+Senses fetches the sources the person configured, each with an adapter of its
+own: local session logs and notes, and services such as chat, calendar, mail and
+GitHub through their APIs. Cortex stores, relates and recalls memories. Archive
+keeps finished writing. The agent decides what a change means, what to remember
+and what to do. A runner decides when the agent starts. Senses never writes to
+Cortex and never sends material to a model service. Credentials a service needs
+stay with Senses, which uses them only to read.
+
+## What it reports
+
+A change carries the source's own words and values: new entries of a session,
+the lines that differ in a note, the fields that differ in an event or a
+message. Senses does not summarize, translate or judge relevance. Reading does
+not consume a change. The agent acknowledges what it has recorded, so an
+interruption repeats work instead of losing it. Each change has a stable
+identity the agent can reuse as an idempotent Cortex key.
+
+Exclusions apply before a change is stored or returned, because whatever Senses
+returns can reach a model and memory. Filtering exists to keep private material
+out and to limit volume, not to rank importance.
+
+## Storage and limits
+
+SQLite keeps the last state of each source, the unacknowledged changes and each
+consumer's position under the shared data root. Senses keeps no history beyond
+that. A change that no consumer acknowledges expires after a retention period,
+and a consumer that missed it is told so. Senses does not replay a source's
+past, reassess earlier changes or guarantee that a source's own history is
+complete.
+
+## How to judge a change
+
+Run a fixed fictional set of sources through a sequence of edits. Compare the
+reported changes with the edits made: every edit reported once, nothing excluded
+reported, no unrelated text. Measure the size of each answer against the size of
+the sources it covers.
+
+See the [decisions](adr/README.md) and the [agent protocol](spec/changes.md).

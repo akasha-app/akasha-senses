@@ -1,3 +1,0 @@
-{"type":"user","sessionId":"claude-fixture","cwd":"/synthetic/project","message":{"role":"user","content":"Commitment: Frost launches Thursday"}}
-{"type":"assistant","sessionId":"claude-fixture","cwd":"/synthetic/project","message":{"role":"assistant","content":[{"type":"tool_use","id":"call-1","name":"Read","input":{"file_path":"plan.md"}}]}}
-{"type":"user","sessionId":"claude-fixture","cwd":"/synthetic/project","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-1","content":"Frost checklist is ready"}]}}

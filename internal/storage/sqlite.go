@@ -28,27 +28,22 @@ type Store struct {
 type Tx struct{ store *Store }
 
 func Open(root string) (*Store, error) {
-	if !filepath.IsAbs(root) || root == "" {
+	if !filepath.IsAbs(root) {
 		return nil, errors.New("data root must be absolute")
 	}
-	if _, err := os.Stat(filepath.Join(root, "senses", "state.sqlite3")); err == nil {
-		return nil, errors.New("legacy store requires explicit migration or a fresh root")
+	if err := os.MkdirAll(filepath.Join(root, "senses"), 0700); err != nil {
+		return nil, err
 	}
-	for _, path := range []string{root, filepath.Join(root, "senses")} {
-		if err := os.MkdirAll(path, 0700); err != nil {
-			return nil, err
-		}
-		st, err := os.Lstat(path)
-		if err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 || st.Mode().Perm()&0077 != 0 {
-			return nil, errors.New("data directories must be private and not symlinks")
-		}
+	st, err := os.Lstat(filepath.Join(root, "senses"))
+	if err != nil || !st.IsDir() || st.Mode().Perm()&0077 != 0 {
+		return nil, errors.New("senses directory must be private")
 	}
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return nil, err
 	}
 	root = canonical
-	filename := filepath.Join(root, "senses", "v2.sqlite3")
+	filename := filepath.Join(root, "senses", "senses.sqlite3")
 	if info, err := os.Lstat(filename); err == nil && (!info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0) {
 		return nil, errors.New("invalid database file")
 	}
@@ -72,13 +67,9 @@ func Open(root string) (*Store, error) {
 		s.Close()
 		return nil, err
 	}
-	if len(rows) != 1 || rows[0][0] != "2" {
+	if len(rows) != 1 || rows[0][0] != "1" {
 		s.Close()
 		return nil, errors.New("unsupported store schema")
-	}
-	if err := s.initializeBodyAccounting(); err != nil {
-		s.Close()
-		return nil, err
 	}
 	return s, nil
 }
@@ -157,9 +148,6 @@ func (tx *Tx) Exec(sql string, args ...any) (int64, error) {
 	defer C.sqlite3_finalize(st)
 	result := C.sqlite3_step(st)
 	if result != C.SQLITE_DONE && result != C.SQLITE_ROW {
-		if C.GoString(C.sqlite3_errmsg(tx.store.handle)) == "body quota exceeded" {
-			return 0, errors.New("storage body quota reached")
-		}
 		return 0, errors.New("database operation failed")
 	}
 	return int64(C.sqlite3_changes(tx.store.handle)), nil
@@ -191,35 +179,14 @@ func (tx *Tx) Query(sql string, args ...any) ([]Row, error) {
 }
 
 var schema = []string{
-	"PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL", "PRAGMA foreign_keys=ON", "PRAGMA recursive_triggers=ON",
+	"PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL",
 	"CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
-	"INSERT OR IGNORE INTO meta VALUES('schema','2')",
-	"CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,scope TEXT NOT NULL,generation INTEGER NOT NULL DEFAULT 1)",
-	"CREATE TABLE IF NOT EXISTS traversal(source TEXT NOT NULL,path TEXT NOT NULL,offset INTEGER NOT NULL DEFAULT 0,stamp TEXT NOT NULL DEFAULT '',PRIMARY KEY(source,path))",
-	"CREATE TABLE IF NOT EXISTS pending_files(source TEXT NOT NULL,path TEXT NOT NULL,seen INTEGER NOT NULL,PRIMARY KEY(source,path))",
-	"CREATE TABLE IF NOT EXISTS objects(source TEXT NOT NULL,path TEXT NOT NULL,checkpoint TEXT NOT NULL,seen INTEGER NOT NULL,denied INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(source,path))",
-	"CREATE TABLE IF NOT EXISTS raw(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,source TEXT NOT NULL,object TEXT NOT NULL,generation INTEGER NOT NULL,position INTEGER NOT NULL,body TEXT NOT NULL,bytes INTEGER NOT NULL,normalized INTEGER NOT NULL DEFAULT 0)",
-	"CREATE INDEX IF NOT EXISTS raw_pending ON raw(normalized,source,seq)",
-	"CREATE INDEX IF NOT EXISTS raw_object ON raw(source,object,generation,position)",
-	"CREATE TABLE IF NOT EXISTS coverage(id INTEGER PRIMARY KEY,source TEXT,object TEXT,position INTEGER,reason TEXT NOT NULL,UNIQUE(source,object,position,reason))",
-	"CREATE TABLE IF NOT EXISTS barriers(source TEXT,object TEXT,generation INTEGER,position INTEGER,PRIMARY KEY(source,object,generation,position))",
-	"CREATE TABLE IF NOT EXISTS blocks(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,raw_id TEXT NOT NULL,source TEXT NOT NULL,object TEXT NOT NULL,generation INTEGER NOT NULL,boundary INTEGER NOT NULL,call_id TEXT,body TEXT NOT NULL)",
-	"CREATE INDEX IF NOT EXISTS blocks_context ON blocks(source,object,generation,boundary,seq)",
-	"CREATE INDEX IF NOT EXISTS blocks_call ON blocks(source,object,call_id)",
-	"CREATE TABLE IF NOT EXISTS documents(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,source TEXT NOT NULL,object TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,retry_at INTEGER NOT NULL DEFAULT 0,lease TEXT,lease_until INTEGER NOT NULL DEFAULT 0,failure TEXT,assessment TEXT,epoch TEXT)",
-	"CREATE INDEX IF NOT EXISTS documents_pending ON documents(state,retry_at,source,seq)",
-	"CREATE TABLE IF NOT EXISTS assessments(id TEXT PRIMARY KEY,document TEXT NOT NULL,body TEXT NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,body TEXT NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS decisions(target TEXT PRIMARY KEY,document TEXT NOT NULL,decision TEXT NOT NULL,support TEXT NOT NULL,assessment TEXT NOT NULL,exported INTEGER NOT NULL DEFAULT 0)",
-	"CREATE INDEX IF NOT EXISTS decisions_export ON decisions(exported,decision,document)",
-	"CREATE TABLE IF NOT EXISTS publications(id TEXT PRIMARY KEY,source TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,bytes INTEGER NOT NULL)",
-	"CREATE INDEX IF NOT EXISTS publications_pending ON publications(state,id)",
-	"CREATE INDEX IF NOT EXISTS publications_dispatch ON publications(state,source,id)",
-	"CREATE TABLE IF NOT EXISTS delivery_attempts(publication TEXT PRIMARY KEY REFERENCES publications(id) ON DELETE CASCADE,attempts INTEGER NOT NULL)",
-	"CREATE INDEX IF NOT EXISTS delivery_attempts_count ON delivery_attempts(attempts,publication)",
-	"CREATE TRIGGER IF NOT EXISTS publications_attempts_insert AFTER INSERT ON publications BEGIN INSERT INTO delivery_attempts VALUES(NEW.id,COALESCE(json_extract(NEW.body,'$.attempts'),0)); END",
-	"CREATE TRIGGER IF NOT EXISTS publications_attempts_update AFTER UPDATE OF body ON publications BEGIN INSERT INTO delivery_attempts VALUES(NEW.id,COALESCE(json_extract(NEW.body,'$.attempts'),0)) ON CONFLICT(publication) DO UPDATE SET attempts=excluded.attempts; END",
-	"INSERT OR IGNORE INTO delivery_attempts SELECT id,COALESCE(json_extract(body,'$.attempts'),0) FROM publications WHERE NOT EXISTS(SELECT 1 FROM delivery_attempts WHERE publication=publications.id)",
-	"CREATE TABLE IF NOT EXISTS admissions(raw_id TEXT NOT NULL,selector TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,destination TEXT NOT NULL,publication TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(raw_id,selector,start,end,destination))",
-	"CREATE TABLE IF NOT EXISTS cache(key TEXT PRIMARY KEY,body TEXT NOT NULL)",
+	"INSERT OR IGNORE INTO meta VALUES('schema','1')",
+	"INSERT OR IGNORE INTO meta VALUES('expired_through','0')",
+	"CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,scope TEXT NOT NULL,last_run INTEGER NOT NULL DEFAULT 0,last_error TEXT NOT NULL DEFAULT '')",
+	"CREATE TABLE IF NOT EXISTS streams(source TEXT NOT NULL,entity TEXT NOT NULL,offset INTEGER NOT NULL,head TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(source,entity))",
+	"CREATE TABLE IF NOT EXISTS snapshots(source TEXT NOT NULL,entity TEXT NOT NULL,hash TEXT NOT NULL,body TEXT,PRIMARY KEY(source,entity))",
+	"CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,source TEXT NOT NULL,observed INTEGER NOT NULL,root TEXT NOT NULL,real TEXT NOT NULL,rules TEXT NOT NULL,body TEXT NOT NULL)",
+	"CREATE INDEX IF NOT EXISTS changes_observed ON changes(observed)",
+	"CREATE TABLE IF NOT EXISTS consumers(name TEXT PRIMARY KEY,acked INTEGER NOT NULL)",
 }
