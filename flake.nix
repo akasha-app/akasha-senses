@@ -108,7 +108,7 @@
             PYTHONDONTWRITEBYTECODE = "1";
             SENSES_RELEASE_CC =
               if pkgs.stdenv.hostPlatform.isLinux then
-                "${pkgs.pkgsStatic.stdenv.cc}/bin/cc"
+                "${pkgs.pkgsStatic.stdenv.cc}/bin/${pkgs.pkgsStatic.stdenv.cc.targetPrefix}cc"
               else
                 "${pkgs.llvmPackages.clang-unwrapped}/bin/clang";
             SENSES_RELEASE_CFLAGS =
