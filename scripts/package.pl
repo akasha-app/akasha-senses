@@ -18,7 +18,7 @@ my ($system, undef, undef, undef, $machine) = uname();
 my $os = $system eq 'Darwin' ? 'darwin' : $system eq 'Linux' ? 'linux' : die "unsupported platform\n";
 my $arch = $machine eq 'arm64' || $machine eq 'aarch64' ? 'arm64' : $machine eq 'x86_64' ? 'amd64' : die "unsupported architecture\n";
 $os ne 'darwin' || $arch eq 'arm64' or die "unsupported release platform\n";
-for my $name (qw(SENSES_RELEASE_CC SENSES_RELEASE_CFLAGS SENSES_RELEASE_LDFLAGS SENSES_RELEASE_STATIC)) {
+for my $name (qw(SENSES_RELEASE_CC SENSES_RELEASE_LDFLAGS SENSES_RELEASE_STATIC)) {
     exists $ENV{$name} or die "enter the Nix devShell before packaging\n";
 }
 my $temporary = tempdir(CLEANUP => 1);
@@ -30,7 +30,7 @@ my $binary = File::Spec->catfile($stage, 'akasha-senses');
     local %ENV = %ENV;
     $ENV{CC} = $ENV{SENSES_RELEASE_CC};
     $ENV{CGO_ENABLED} = '1';
-    $ENV{CGO_CFLAGS} = $ENV{SENSES_RELEASE_CFLAGS};
+    $ENV{CGO_CFLAGS} = $ENV{SENSES_RELEASE_CFLAGS} // '';
     $ENV{CGO_LDFLAGS} = $ENV{SENSES_RELEASE_LDFLAGS};
     delete @ENV{grep { /^NIX_(?:CFLAGS|LDFLAGS)/ } keys %ENV};
     $ENV{GOWORK} = 'off';
