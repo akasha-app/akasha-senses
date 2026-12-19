@@ -67,8 +67,8 @@ pub fn members(json: &str) -> Result<Vec<(String, &RawValue)>> {
     Ok(members)
 }
 
-/// Finds which of `names` a key spells. Letter case does not matter, so a
-/// configuration accepted before stays accepted.
+/// Finds which of `names` a session log's key spells. Letter case does not
+/// matter, so a log is read as it was when its changes were recorded.
 pub fn name<'n>(key: &str, names: &[&'n str]) -> Option<&'n str> {
     names
         .iter()

@@ -94,19 +94,12 @@ fn parse(data: &[u8]) -> Result<Config> {
     };
     let data = json::lossy(data);
     for (key, value) in json::members(&data)? {
-        let names = [
-            "version",
-            "sources",
-            "exclude",
-            "retention_days",
-            "max_text_bytes",
-        ];
-        match json::name(&key, &names) {
-            Some("version") => json::assign(value, &mut version)?,
-            Some("sources") => sources = json::elements(value.get())?,
-            Some("exclude") => parse_exclude(value, &mut config.exclude)?,
-            Some("retention_days") => json::assign(value, &mut config.retention_days)?,
-            Some("max_text_bytes") => json::assign(value, &mut config.max_text_bytes)?,
+        match key.as_str() {
+            "version" => json::assign(value, &mut version)?,
+            "sources" => sources = json::elements(value.get())?,
+            "exclude" => parse_exclude(value, &mut config.exclude)?,
+            "retention_days" => json::assign(value, &mut config.retention_days)?,
+            "max_text_bytes" => json::assign(value, &mut config.max_text_bytes)?,
             _ => return Err(Error::InvalidConfig),
         }
     }
@@ -129,10 +122,10 @@ fn parse(data: &[u8]) -> Result<Config> {
 
 fn parse_exclude(value: &RawValue, exclude: &mut Exclude) -> Result<()> {
     for (key, value) in json::members(value.get())? {
-        match json::name(&key, &["paths", "text", "tools"]) {
-            Some("paths") => exclude.paths = texts(value)?,
-            Some("text") => exclude.text = texts(value)?,
-            Some("tools") => exclude.tools = texts(value)?,
+        match key.as_str() {
+            "paths" => exclude.paths = texts(value)?,
+            "text" => exclude.text = texts(value)?,
+            "tools" => exclude.tools = texts(value)?,
             _ => return Err(Error::InvalidConfig),
         }
     }
@@ -144,12 +137,12 @@ fn parse_source(value: &RawValue) -> Result<Source> {
     let mut entries = None;
     let mut backfill = false;
     for (key, value) in json::members(value.get())? {
-        match json::name(&key, &["id", "kind", "root", "entries", "backfill"]) {
-            Some("id") => json::assign_text(value, &mut id)?,
-            Some("kind") => json::assign_text(value, &mut kind)?,
-            Some("root") => json::assign_text(value, &mut root)?,
-            Some("entries") => entries = texts(value)?,
-            Some("backfill") => json::assign(value, &mut backfill)?,
+        match key.as_str() {
+            "id" => json::assign_text(value, &mut id)?,
+            "kind" => json::assign_text(value, &mut kind)?,
+            "root" => json::assign_text(value, &mut root)?,
+            "entries" => entries = texts(value)?,
+            "backfill" => json::assign(value, &mut backfill)?,
             _ => return Err(Error::InvalidConfig),
         }
     }
@@ -239,9 +232,9 @@ mod tests {
     }
 
     #[test]
-    fn keys_match_in_any_letter_case_and_null_means_the_default() {
+    fn null_means_the_default() {
         let config = parse(
-            r#"{"Version":1,"SOURCES":[{"ID":"a","kind":"codex","root":"/a","entries":null}],
+            r#"{"version":1,"sources":[{"id":"a","kind":"codex","root":"/a","entries":null}],
                 "exclude":null,"retention_days":null}"#,
         )
         .unwrap();
@@ -260,6 +253,10 @@ mod tests {
             "null".into(),
             "[]".into(),
             with(r#","extra":1"#),
+            with("").replace("version", "Version"),
+            with("").replace("sources", "SOURCES"),
+            with("").replace(r#""id""#, r#""ID""#),
+            with(r#","exclude":{"Paths":[]}"#),
             with("").replace(r#""version":1"#, r#""version":2"#),
             with("").replace(r#""version":1"#, r#""version":1.0"#),
             with("").replace(r#""version":1"#, r#""version":"1""#),
