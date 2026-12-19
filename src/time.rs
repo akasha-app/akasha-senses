@@ -18,7 +18,8 @@ pub fn parse_utc(text: &str) -> Option<i64> {
     let (time, fraction) = time.split_once('.').unwrap_or((time, "0"));
     let [year, month, day] = numbers(date, '-')?;
     let [hour, minute, second] = numbers(time, ':')?;
-    let valid = (1..=12).contains(&month)
+    let valid = year <= 9999
+        && (1..=12).contains(&month)
         && (1..=31).contains(&day)
         && hour < 24
         && minute < 60
@@ -119,6 +120,8 @@ mod tests {
             "2026-12-18T09:00Z",
             "2026-12-18T09:00:00.Z",
             "2026-12-18T+9:00:00Z",
+            "10000-01-01T00:00:00Z",
+            "999999999999999999-01-01T00:00:00Z",
         ] {
             assert_eq!(parse_utc(text), None, "{text}");
         }
