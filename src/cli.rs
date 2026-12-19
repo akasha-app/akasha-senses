@@ -1,17 +1,19 @@
-use crate::config::Config;
+use crate::config::{Config, is_name};
 use crate::error::{Error, Result};
-use crate::feed::{Engine, SourceError, SourceResult};
+use crate::feed::{Engine, SourceError, SourceResult, stop_asking};
 use crate::flags::{self, Flag};
 use crate::store::Store;
+use crate::watch::Watch;
 use crate::{data_root, json, paths, skills, time};
 use serde::Serialize;
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::{process, thread};
 
 const UNKNOWN_COMMAND: Error =
-    Error::Malformed("The command is one of changes, ack, sync, status and install skills.");
+    Error::Malformed("The command is one of changes, ack, sync, status, watch and install skills.");
 const UNEXPECTED_ARGUMENT: Error = Error::Malformed("The command takes options only.");
 const INSTALL: Error = Error::Malformed("The form is `install skills DIR`.");
 
@@ -28,6 +30,7 @@ pub fn run(args: &[OsString]) -> Result<String> {
         Some("ack") => ack(args),
         Some("sync") => sync(args),
         Some("status") => status(args),
+        Some("watch") => watch(args),
         Some("install") => install(args),
         _ => Err(UNKNOWN_COMMAND),
     }
@@ -53,8 +56,12 @@ fn changes(args: &[OsString]) -> Result<String> {
     if limit < 1 {
         return Err(Error::Malformed("The limit must be at least 1."));
     }
-    let engine = open(&config)?;
-    let results = if no_sync { Vec::new() } else { engine.sync()? };
+    let mut engine = open(&config)?;
+    let results = if no_sync {
+        Vec::new()
+    } else {
+        engine.sync_latest(&|| load(&config))?
+    };
     let mut page = engine.changes(&consumer.to_string_lossy(), limit)?;
     page.errors = results
         .into_iter()
@@ -98,12 +105,73 @@ fn sync(args: &[OsString]) -> Result<String> {
         sources: Vec<SourceResult>,
     }
 
-    let sources = open(&only_config(args)?)?.sync()?;
+    let config = only_config(args)?;
+    let sources = open(&config)?.sync_latest(&|| load(&config))?;
     object(&Synced { sources })
 }
 
 fn status(args: &[OsString]) -> Result<String> {
     object(&open(&only_config(args)?)?.status()?)
+}
+
+/// Never returns what to print, because it prints each signal when it comes.
+fn watch(args: &[OsString]) -> Result<String> {
+    #[derive(Serialize)]
+    struct Signalled<'a> {
+        signal: Signal<'a>,
+    }
+    #[derive(Serialize)]
+    struct Signal<'a> {
+        source: &'a str,
+        urgent: bool,
+    }
+
+    let mut config = OsString::new();
+    let mut consumer = OsString::from("default");
+    let operands = flags::parse(
+        args,
+        &mut [
+            ("config", Flag::Text(&mut config)),
+            ("consumer", Flag::Text(&mut consumer)),
+        ],
+    )?;
+    if !operands.is_empty() {
+        return Err(UNEXPECTED_ARGUMENT);
+    }
+    let consumer = consumer.to_string_lossy();
+    let engine = open(&config)?;
+    // Before stdin can end the program, which would hide the mistake.
+    if !is_name(&consumer) {
+        return Err(Error::InvalidConsumer);
+    }
+    end_with_stdin();
+    Watch {
+        engine,
+        consumer: &consumer,
+        own: paths::resolve(&data_root::from_env()?)?.join("senses"),
+        load: &|| load(&config),
+        signal: &mut |source, urgent| {
+            let line = object(&Signalled {
+                signal: Signal { source, urgent },
+            })?;
+            let mut stdout = io::stdout().lock();
+            stdout.write_all(line.as_bytes())?;
+            Ok(stdout.flush()?)
+        },
+    }
+    .run()
+    .map(|never| match never {})
+}
+
+/// Ends the program when stdin closes, which also happens when whoever started
+/// it dies. Every change is recorded as a whole before it is signalled, so
+/// nothing has to be finished first.
+fn end_with_stdin() {
+    thread::spawn(|| {
+        let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+        stop_asking();
+        process::exit(0);
+    });
 }
 
 fn install(args: &[OsString]) -> Result<String> {
@@ -135,6 +203,14 @@ fn only_config(args: &[OsString]) -> Result<OsString> {
 }
 
 fn open(config: &OsStr) -> Result<Engine> {
+    Ok(Engine {
+        config: load(config)?,
+        store: Store::open(&data_root::from_env()?)?,
+        now: Box::new(time::now),
+    })
+}
+
+fn load(config: &OsStr) -> Result<Config> {
     let root = data_root::from_env()?;
     let config = if config.is_empty() {
         paths::join(&root, "senses/sources.json")
@@ -145,11 +221,7 @@ fn open(config: &OsStr) -> Result<Engine> {
         ErrorKind::NotFound => Error::Configuration("There is no source configuration."),
         _ => Error::Configuration("The source configuration cannot be read."),
     })?;
-    Ok(Engine {
-        config: Config::parse(&config)?,
-        store: Store::open(&root)?,
-        now: Box::new(time::now),
-    })
+    Config::parse(&config)
 }
 
 fn object(value: &impl Serialize) -> Result<String> {

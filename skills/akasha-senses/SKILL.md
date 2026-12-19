@@ -24,6 +24,9 @@ separate from other agents'. If `missed` is true, tell the person that some
 changes expired unread. Report entries in `errors` instead of guessing what
 those sources hold.
 
+`akasha-senses watch` is for a program that starts agents. Do not run it to wait
+for changes yourself.
+
 ## Decide what each change means
 
 Skip changes that do not bear on the person's commitments, preferences,

@@ -7,7 +7,8 @@
 Akasha helps one person delegate decisions as their circumstances change. Senses
 tells an agent what changed. It is a standalone Rust CLI that Claude Code and
 Codex can call directly. Like Cortex, it works offline, without a running
-service or a model account.
+service or a model account. One command can stay up to tell at once that
+something changed; no other needs it.
 
 Imagine the same fictional print studio. Its proofs normally go on blue paper,
 and the winter show's exhibition copies switch to white. One morning the pickup
@@ -27,11 +28,12 @@ needs to trust that no change is silently skipped.
 
 ## When a caller needs changes
 
-| Moment                  | Caller and setting                                 | Exchange and purpose                                                                                    |
-| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| On a schedule           | An authorized agent started by the person's runner | Read unacknowledged changes. Recall what each affects, record what matters in Cortex, then acknowledge. |
-| After working elsewhere | An interactive agent starting a session            | Learn what moved in mail, chat or another agent's session before continuing a task.                     |
-| When a source is added  | The person editing the source list                 | Name the account or directory. Senses fetches it itself and compares each run with the previous one.    |
+| Moment                  | Caller and setting                                        | Exchange and purpose                                                                                    |
+| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| On a schedule           | An authorized agent started by the person's runner        | Read unacknowledged changes. Recall what each affects, record what matters in Cortex, then acknowledge. |
+| As soon as it happens   | A program of the person that stays up and starts an agent | Learn from a signal that a source has changes waiting. The agent reads them as on a schedule.           |
+| After working elsewhere | An interactive agent starting a session                   | Learn what moved in mail, chat or another agent's session before continuing a task.                     |
+| When a source is added  | The person editing the source list                        | Name the account or directory. Senses fetches it itself and compares each run with the previous one.    |
 
 For example, a Codex session ended with "use matte coating for PX-17". A later
 Claude Code session reads that appended entry before it drafts the order,
@@ -48,9 +50,10 @@ own: local session logs and notes, Akasha Task through its command, and services
 such as chat, calendar, mail and GitHub through their APIs. Cortex stores,
 relates and recalls memories. Archive keeps finished writing. Task keeps open
 work and knows when it is due. The agent decides what a change means, what to
-remember and what to do. A runner decides when the agent starts. Senses never
-writes to Cortex and never sends material to a model service. Credentials a
-service needs stay with Senses, which uses them only to read.
+remember and what to do. A runner decides when the agent starts, if it likes on
+a signal from Senses. Senses never writes to Cortex and never sends material to
+a model service. Credentials a service needs stay with Senses, which uses them
+only to read.
 
 ## What it reports
 

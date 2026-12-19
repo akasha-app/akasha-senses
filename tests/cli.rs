@@ -1,80 +1,10 @@
-use serde_json::{Value, json};
+mod person;
+
+use person::{Person, code, succeed};
+use serde_json::json;
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use tempfile::TempDir;
-
-struct Person {
-    dir: TempDir,
-}
-
-impl Person {
-    fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let person = Self { dir };
-        fs::create_dir_all(person.path("data/senses")).unwrap();
-        fs::set_permissions(person.path("data/senses"), Permissions::from_mode(0o700)).unwrap();
-        fs::create_dir(person.path("notes")).unwrap();
-        person
-    }
-
-    fn with_notes_source() -> Self {
-        let person = Self::new();
-        person.configure(&format!(
-            r#"{{"version":1,"sources":[{{"id":"studio","kind":"markdown","root":"{}"}}]}}"#,
-            person.path("notes").display()
-        ));
-        person
-    }
-
-    fn path(&self, rel: &str) -> PathBuf {
-        self.dir.path().join(rel)
-    }
-
-    fn configure(&self, config: &str) {
-        fs::write(self.path("data/senses/sources.json"), config).unwrap();
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_akasha-senses"));
-        command
-            .args(args)
-            .current_dir(self.dir.path())
-            .env("AKASHA_DATA", self.path("data"));
-        command
-    }
-
-    fn run(&self, args: &[&str]) -> Value {
-        succeed(self.command(args).output().unwrap())
-    }
-
-    fn fail(&self, args: &[&str]) -> String {
-        code(self.command(args).output().unwrap())
-    }
-}
-
-fn succeed(output: Output) -> Value {
-    assert!(output.status.success(), "{output:?}");
-    assert_eq!(output.stderr, b"");
-    assert!(output.stdout.ends_with(b"}\n"));
-    serde_json::from_slice(&output.stdout).unwrap()
-}
-
-/// Failures are one JSON object on stdout, with a code to compare and a message
-/// for a person, and exit status 1.
-fn code(output: Output) -> String {
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
-    assert_eq!(output.stderr, b"");
-    let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let error = &answer["error"];
-    assert_eq!(
-        answer,
-        json!({"error": {"code": error["code"], "message": error["message"]}})
-    );
-    assert!(!error["message"].as_str().unwrap().is_empty());
-    error["code"].as_str().unwrap().to_owned()
-}
+use std::path::Path;
 
 fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
@@ -284,6 +214,25 @@ fn concurrent_runs_record_each_change_once() {
         let page = succeed(run.wait_with_output().unwrap());
         assert_eq!(page["changes"].as_array().unwrap().len(), 20);
         assert_eq!(page["errors"], json!([]));
+    }
+}
+
+#[test]
+fn concurrent_first_runs_create_one_store() {
+    for _ in 0..10 {
+        let p = Person::with_notes_source();
+        let runs: Vec<_> = (0..8)
+            .map(|_| {
+                p.command(&["status"])
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped())
+                    .spawn()
+                    .unwrap()
+            })
+            .collect();
+        for run in runs {
+            succeed(run.wait_with_output().unwrap());
+        }
     }
 }
 

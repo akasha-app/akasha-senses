@@ -19,6 +19,9 @@ just ci
 recipe on every supported release platform. It never reads personal sources or
 calls a model. Tests use generated fixtures in temporary directories.
 
+The tests of `watch` need the system to announce edits. A sandbox that withholds
+those announcements makes them fail after a while.
+
 A new session format belongs in `src/sessions.rs`; a new kind of source belongs
 in `src/feed` and reports the same change shapes. A remote service becomes an
 adapter of its own. Meaningful behavior changes begin with a failing test. Do
