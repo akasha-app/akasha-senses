@@ -5,25 +5,25 @@ default:
     @just --list
 
 fmt:
-    gofmt -w *.go $(find internal skills -name '*.go' -type f)
+    cargo fmt --all
     nixfmt flake.nix
     deno fmt README.md AGENTS.md CONTRIBUTING.md docs skills .github
 
 fmt-check:
-    test -z "$(gofmt -l *.go $(find internal skills -name '*.go' -type f))"
+    cargo fmt --all --check
     nixfmt --check flake.nix
     deno fmt --check README.md AGENTS.md CONTRIBUTING.md docs skills .github
 
 lint:
-    go vet ./...
+    cargo clippy --locked --all-targets -- -D warnings
     actionlint
     perl scripts/check-docs.pl
 
 test:
-    go test -race ./...
+    cargo test --locked
 
 build:
-    go build -o akasha-senses .
+    cargo build --release --locked
 
 # Exercise the same stamping and archive path as a release, without publishing.
 package-check:

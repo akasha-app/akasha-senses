@@ -41,20 +41,25 @@ and the same packaging path used by a release. Use `just fmt` to format.
 
 ## Layout
 
-| Path                | What lives there                                                  |
-| ------------------- | ----------------------------------------------------------------- |
-| `main.go`, `go.mod` | Thin CLI entry point and Go module                                |
-| `internal/app`      | Command-line parsing and error codes                              |
-| `internal/config`   | The configuration format                                          |
-| `internal/feed`     | Change detection per source kind, recording, reading and acks     |
-| `internal/sessions` | Native Claude Code and Codex log decoding                         |
-| `internal/textdiff` | Line diffs for notes                                              |
-| `internal/storage`  | SQLite access and the store schema                                |
-| `skills/`           | The bundled agent skill installed by `install skills`             |
-| `scripts/`          | Documentation checks and release packaging                        |
-| `docs/`             | Concept, ADRs and the specification                               |
-| `.github/`          | CI and GitHub Release workflows                                   |
-| `.claude/`          | Thin ADR/spec writing reminders; AGENTS.md remains the sole guide |
+| Path                          | What lives there                                                  |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `src/main.rs`, `src/cli.rs`   | Entry point and commands                                          |
+| `src/flags.rs`                | Option parsing                                                    |
+| `src/error.rs`                | Error codes and how they are written                              |
+| `src/data_root.rs`            | Where data is kept and private directories                        |
+| `src/config.rs`               | The configuration format                                          |
+| `src/feed/`                   | Change detection per source kind, recording, reading and acks     |
+| `src/sessions.rs`             | Native Claude Code and Codex log decoding                         |
+| `src/textdiff.rs`             | Line diffs for notes                                              |
+| `src/store.rs`                | SQLite access and the store schema                                |
+| `src/json.rs`, `src/paths.rs` | JSON and path handling that existing stores depend on             |
+| `src/skills.rs`               | Skill installation                                                |
+| `tests/`                      | Behavior of the feed and of the binary, with generated fixtures   |
+| `skills/`                     | The bundled agent skill installed by `install skills`             |
+| `scripts/`                    | Documentation checks and release packaging                        |
+| `docs/`                       | Concept, ADRs and the specification                               |
+| `.github/`                    | CI and GitHub Release workflows                                   |
+| `.claude/`                    | Thin ADR/spec writing reminders; AGENTS.md remains the sole guide |
 
 ## Language
 

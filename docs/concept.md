@@ -5,7 +5,7 @@
 ## What it is
 
 Akasha helps one person delegate decisions as their circumstances change. Senses
-tells an agent what changed. It is a standalone Go CLI that Claude Code and
+tells an agent what changed. It is a standalone Rust CLI that Claude Code and
 Codex can call directly. Like Cortex, it works offline, without a running
 service or a model account.
 

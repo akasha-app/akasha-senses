@@ -18,7 +18,7 @@ my ($system, undef, undef, undef, $machine) = uname();
 my $os = $system eq 'Darwin' ? 'darwin' : $system eq 'Linux' ? 'linux' : die "unsupported platform\n";
 my $arch = $machine eq 'arm64' || $machine eq 'aarch64' ? 'arm64' : $machine eq 'x86_64' ? 'amd64' : die "unsupported architecture\n";
 $os ne 'darwin' || $arch eq 'arm64' or die "unsupported release platform\n";
-for my $name (qw(SENSES_RELEASE_CC SENSES_RELEASE_LDFLAGS SENSES_RELEASE_STATIC)) {
+for my $name (qw(SENSES_RELEASE_CC SENSES_RELEASE_TARGET)) {
     exists $ENV{$name} or die "enter the Nix devShell before packaging\n";
 }
 my $temporary = tempdir(CLEANUP => 1);
@@ -26,14 +26,17 @@ my $name = "akasha-senses-$version-$os-$arch";
 my $stage = File::Spec->catdir($temporary, $name);
 make_path($stage, $destination);
 my $binary = File::Spec->catfile($stage, 'akasha-senses');
+my $source = File::Spec->catdir($temporary, 'source');
+make_path($source);
+system('cp', '-R', qw(Cargo.toml Cargo.lock src skills), $source) == 0 or die "cannot copy the sources\n";
+system($^X, 'scripts/stamp-version.pl', $version, $source) == 0 or die "cannot stamp the version\n";
 {
     local %ENV = %ENV;
-    $ENV{CC} = $ENV{SENSES_RELEASE_CC};
-    $ENV{CGO_ENABLED} = '1';
-    $ENV{CGO_CFLAGS} = $ENV{SENSES_RELEASE_CFLAGS} // '';
-    $ENV{CGO_LDFLAGS} = $ENV{SENSES_RELEASE_LDFLAGS};
+    my $target = $ENV{SENSES_RELEASE_TARGET};
+    (my $key = $target) =~ tr/-/_/;
+    $ENV{"CC_$key"} = $ENV{SENSES_RELEASE_CC};
+    $ENV{'CARGO_TARGET_' . uc($key) . '_LINKER'} = $ENV{SENSES_RELEASE_CC};
     delete @ENV{grep { /^NIX_(?:CFLAGS|LDFLAGS)/ } keys %ENV};
-    $ENV{GOWORK} = 'off';
     if ($os eq 'darwin') {
         delete @ENV{qw(SDKROOT DEVELOPER_DIR TOOLCHAINS)};
         open my $sdk_process, '-|', '/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-path'
@@ -44,13 +47,13 @@ my $binary = File::Spec->catfile($stage, 'akasha-senses');
         $sdk ne '' && $sdk !~ /["\n\r]/ or die "invalid system SDK path\n";
         $ENV{SDKROOT} = $sdk;
         $ENV{MACOSX_DEPLOYMENT_TARGET} = '13.0';
-        $ENV{CGO_CFLAGS} = "-isysroot \"$sdk\"";
-        $ENV{CGO_LDFLAGS} = "-isysroot \"$sdk\" -lsqlite3";
     }
-    my $flags = "-s -w -X github.com/akasha-app/akasha-senses/internal/app.Version=$version";
-    $flags .= ' -linkmode external -extldflags -static' if $ENV{SENSES_RELEASE_STATIC} eq '1';
-    system('go', 'build', '-trimpath', '-ldflags', $flags, '-o', $binary, '.') == 0
+    my $output = File::Spec->rel2abs('target');
+    system('cargo', 'build', '--release', '--locked', '--target', $target,
+        '--manifest-path', "$source/Cargo.toml", '--target-dir', $output) == 0
         or die "release build failed\n";
+    copy("$output/$target/release/akasha-senses", $binary) or die "cannot copy the binary: $!\n";
+    chmod 0755, $binary or die "cannot make the binary executable: $!\n";
 }
 open my $process, '-|', $binary, '--version' or die "cannot run packaged binary: $!\n";
 my $actual = do { local $/; <$process> };

@@ -1,8 +1,7 @@
-/akasha-senses
-/.experiment/
-__pycache__/
+/target/
+/dist/
 /.envrc
+/.direnv/
 /result
 /result-*
-/dist/
-/coverage.out
+/.claude/worktrees/

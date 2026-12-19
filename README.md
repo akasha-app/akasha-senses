@@ -3,7 +3,7 @@
 Akasha Senses tells an agent what changed in one person's sources since it last
 looked: new entries in Claude Code and Codex sessions and edited Markdown notes.
 Adapters for Slack, calendars, mail and GitHub are planned. The agent reads the
-changes, updates Akasha Cortex and acknowledges them. Senses runs as a Go CLI
+changes, updates Akasha Cortex and acknowledges them. Senses runs as a Rust CLI
 with no server and no model.
 
 This is an experimental build. See the [concept](docs/concept.md) and the
@@ -79,6 +79,5 @@ just ci
 ```
 
 `just ci` is the local and CI quality gate. It checks formatting, static
-analysis, tests, the Nix package and release packaging. No Go module
-dependencies are required; SQLite is linked through CGO. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+analysis, tests, the Nix package and release packaging. SQLite is built into the
+binary. See [CONTRIBUTING.md](CONTRIBUTING.md).
