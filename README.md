@@ -19,7 +19,7 @@ published release, download the archive for your platform and the matching
 directory containing only that pair, run
 
 ```sh
-shasum -a 256 -c ./*.sha256
+shasum -a 256 -c ./*.sha256 # on Linux: sha256sum -c ./*.sha256
 tar -xzf ./*.tar.gz
 mkdir -p "$HOME/.local/bin"
 install -m 755 akasha-senses-*/akasha-senses "$HOME/.local/bin/akasha-senses"
