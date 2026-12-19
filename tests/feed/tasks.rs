@@ -90,6 +90,10 @@ fn a_missing_or_failing_command_is_an_error_of_the_source() {
         ("cat \"${0%/*}/due.json\"; exit 1", "command_failed"),
         ("echo nonsense", "command_failed"),
         ("echo '{}'", "command_failed"),
+        (
+            r#"echo '{"due":[],"next":"999999999999999999-01-01T00:00:00Z"}'"#,
+            "command_failed",
+        ),
         ("kill -9 $$", "command_failed"),
     ] {
         command(&f, script);
