@@ -1,10 +1,10 @@
 # Akasha Senses
 
 Akasha Senses tells an agent what changed in one person's sources since it last
-looked: new entries in Claude Code and Codex sessions and edited Markdown notes.
-Adapters for Slack, calendars, mail and GitHub are planned. The agent reads the
-changes, updates Akasha Cortex and acknowledges them. Senses runs as a Rust CLI
-with no server and no model.
+looked: new entries in Claude Code and Codex sessions, edited Markdown notes and
+tasks that became due in Akasha Task. Adapters for Slack, calendars, mail and
+GitHub are planned. The agent reads the changes, updates Akasha Cortex and
+acknowledges them. Senses runs as a Rust CLI with no server and no model.
 
 This is an experimental build. See the [concept](docs/concept.md) and the
 [agent protocol](docs/spec/changes.md).
@@ -64,8 +64,8 @@ akasha-senses ack 1
 
 The first run records the existing notes quietly. The second reports the edit: a
 diff, or the whole text if the note is new. See
-[configure sources](docs/spec/changes.md#configure-sources) for sessions and
-exclusions.
+[configure sources](docs/spec/changes.md#configure-sources) for sessions, tasks
+and exclusions.
 
 ## Development
 

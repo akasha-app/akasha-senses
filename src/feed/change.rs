@@ -1,3 +1,4 @@
+use super::tasks::DueTask;
 use crate::config::Kind;
 use crate::error::{Error, Result};
 use crate::sessions::Entry;
@@ -12,6 +13,7 @@ pub enum ChangeKind {
     Created,
     Updated,
     Deleted,
+    Due,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +33,8 @@ pub struct Change {
     pub text: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub diff: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<DueTask>,
     #[serde(default, skip_serializing_if = "Not::not")]
     pub truncated: bool,
 }

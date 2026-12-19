@@ -44,20 +44,22 @@ matters, whether it is true or whether to act on it.
 ## Boundaries
 
 Senses fetches the sources the person configured, each with an adapter of its
-own: local session logs and notes, and services such as chat, calendar, mail and
-GitHub through their APIs. Cortex stores, relates and recalls memories. Archive
-keeps finished writing. The agent decides what a change means, what to remember
-and what to do. A runner decides when the agent starts. Senses never writes to
-Cortex and never sends material to a model service. Credentials a service needs
-stay with Senses, which uses them only to read.
+own: local session logs and notes, Akasha Task through its command, and services
+such as chat, calendar, mail and GitHub through their APIs. Cortex stores,
+relates and recalls memories. Archive keeps finished writing. Task keeps open
+work and knows when it is due. The agent decides what a change means, what to
+remember and what to do. A runner decides when the agent starts. Senses never
+writes to Cortex and never sends material to a model service. Credentials a
+service needs stay with Senses, which uses them only to read.
 
 ## What it reports
 
 A change carries the source's own words and values: new entries of a session,
 the lines that differ in a note, the fields that differ in an event or a
-message. Senses does not summarize, translate or judge relevance. Reading does
-not consume a change. The agent acknowledges what it has recorded, so an
-interruption repeats work instead of losing it. Each change has a stable
+message. A time that arrives is a change too, so a task that became due is
+reported like the rest. Senses does not summarize, translate or judge relevance.
+Reading does not consume a change. The agent acknowledges what it has recorded,
+so an interruption repeats work instead of losing it. Each change has a stable
 identity the agent can reuse as an idempotent Cortex key.
 
 Exclusions apply before a change is stored or returned, because whatever Senses
