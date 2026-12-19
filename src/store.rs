@@ -1,12 +1,15 @@
 use crate::error::{Error, Result};
 use crate::{data_root, paths};
 use rusqlite::types::{Assign, FromSql, FromSqlResult, ValueRef};
-use rusqlite::{Connection, OpenFlags, Params, Row, ToSql, Transaction, TransactionBehavior};
+use rusqlite::{
+    Connection, ErrorCode, OpenFlags, Params, Row, ToSql, Transaction, TransactionBehavior,
+};
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const SCHEMA: &str = "
 PRAGMA journal_mode=WAL;
@@ -24,6 +27,8 @@ CREATE TABLE IF NOT EXISTS consumers(name TEXT PRIMARY KEY,acked INTEGER NOT NUL
 
 const UNWRITABLE: fn(io::Error) -> Error =
     |_| Error::Storage("A file of the store cannot be written.");
+
+const PATIENCE: Duration = Duration::from_secs(60);
 
 pub struct Store {
     connection: Connection,
@@ -58,6 +63,23 @@ fn prepare(root: &Path) -> io::Result<PathBuf> {
     }
 }
 
+/// SQLite does not wait by itself while another process that opens a new
+/// database at the same moment turns on write-ahead logging.
+fn create_schema(connection: &Connection) -> rusqlite::Result<()> {
+    let started = Instant::now();
+    loop {
+        match connection.execute_batch(SCHEMA) {
+            Err(error)
+                if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+                    && started.elapsed() < PATIENCE =>
+            {
+                thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
+}
+
 impl Store {
     pub fn open(root: &Path) -> Result<Self> {
         let path = prepare(root).map_err(|error| match error.kind() {
@@ -70,9 +92,11 @@ impl Store {
             &path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
         )?;
-        connection.busy_timeout(Duration::from_secs(5))?;
+        // Reading a large source for the first time occupies the store for long,
+        // and an agent must be able to acknowledge meanwhile.
+        connection.busy_timeout(PATIENCE)?;
         fs::set_permissions(&path, Permissions::from_mode(0o600)).map_err(UNWRITABLE)?;
-        connection.execute_batch(SCHEMA)?;
+        create_schema(&connection)?;
         let store = Self { connection, path };
         if store.meta("schema")? != "1" {
             return Err(Error::Storage("Another version of Senses wrote the data."));

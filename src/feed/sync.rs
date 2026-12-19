@@ -1,8 +1,8 @@
 use super::change::{Change, ChangeKind, new_id};
 use super::exclusion::{Places, rules};
-use super::tasks::{self, DueTask};
+use super::tasks::{self, Answer, DueTask};
 use super::{Engine, UNREADABLE};
-use crate::config::{Kind, Source};
+use crate::config::{Config, Kind, Source};
 use crate::error::{Error, Result};
 use crate::sessions::Entry;
 use crate::store::RawText;
@@ -10,6 +10,7 @@ use crate::{json, paths, time};
 use rusqlite::params;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -18,6 +19,10 @@ pub struct SourceResult {
     pub changes: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// When the source expects its next change, in milliseconds since the Unix
+    /// epoch.
+    #[serde(skip)]
+    pub next: Option<i64>,
 }
 
 /// One source being read inside a transaction.
@@ -46,12 +51,56 @@ pub(super) struct Content {
     pub truncated: bool,
 }
 
+/// What each task source answered.
+pub(crate) type Asked = HashMap<String, Result<Answer, &'static str>>;
+
+/// Asks before anything is locked, so that a slow command cannot hold up
+/// other commands. Occasions are only ever added to those already reported, so
+/// an answer that was overtaken by another does no harm.
+pub(crate) fn ask(sources: &[&Source]) -> Asked {
+    let tasks = sources.iter().filter(|source| source.kind == Kind::Task);
+    tasks
+        .map(|source| (source.id.clone(), tasks::ask(source)))
+        .collect()
+}
+
 impl Engine {
     pub fn sync(&self) -> Result<Vec<SourceResult>> {
-        let _lock = self.store.lock_sync()?;
+        let sources: Vec<_> = self.config.sources.iter().collect();
+        let asked = ask(&sources);
+        self.sync_locked(&self.store.lock_sync()?, &sources, asked)
+    }
+
+    /// Reads the sources by the configuration as it is once no other process
+    /// synchronizes. An older one could store what is excluded by now, or
+    /// forget a source that was added.
+    pub fn sync_latest(&mut self, load: &dyn Fn() -> Result<Config>) -> Result<Vec<SourceResult>> {
+        let asked = ask(&self.config.sources.iter().collect::<Vec<_>>());
+        let lock = self.store.lock_sync()?;
+        self.config = load()?;
+        let sources: Vec<_> = self.config.sources.iter().collect();
+        self.sync_locked(&lock, &sources, asked)
+    }
+
+    pub(crate) fn sync_locked(
+        &self,
+        _lock: &File,
+        sources: &[&Source],
+        mut asked: Asked,
+    ) -> Result<Vec<SourceResult>> {
         self.forget_removed_sources()?;
-        let results = self.config.sources.iter().map(|s| self.sync_source(s));
-        let results = results.collect::<Result<_>>()?;
+        let results = sources
+            .iter()
+            .map(|source| {
+                let answer = match source.kind {
+                    Kind::Task => asked
+                        .remove(&source.id)
+                        .unwrap_or_else(|| tasks::ask(source)),
+                    _ => Ok(Answer::default()),
+                };
+                self.sync_source(source, answer)
+            })
+            .collect::<Result<_>>()?;
         self.expire()?;
         Ok(results)
     }
@@ -59,16 +108,14 @@ impl Engine {
     /// An error aborts the run of a source: nothing it found is recorded and
     /// its previous state stays the baseline. Only a failure of the store ends
     /// the whole run, because no other source could be recorded either.
-    fn sync_source(&self, source: &Source) -> Result<SourceResult> {
-        // Asked before the store is locked for writing, so that a slow command
-        // cannot keep an agent from acknowledging.
-        let due = match source.kind {
-            Kind::Task => tasks::ask(source),
-            _ => Ok(Vec::new()),
-        };
-        let due = match due {
-            Ok(due) => due,
-            Err(problem) => return Ok(self.finish(source, 0, Some(problem))),
+    fn sync_source(
+        &self,
+        source: &Source,
+        asked: Result<Answer, &'static str>,
+    ) -> Result<SourceResult> {
+        let Answer { due, next } = match asked {
+            Ok(answer) => answer,
+            Err(problem) => return Ok(self.finish(source, 0, Some(problem), None)),
         };
         let observed = (self.now)();
         let result = self.store.transaction(|| {
@@ -96,7 +143,7 @@ impl Engine {
             Err(_) => (0, Some(UNREADABLE)),
             Ok(found) => found,
         };
-        Ok(self.finish(source, changes, problem))
+        Ok(self.finish(source, changes, problem, next))
     }
 
     fn finish(
@@ -104,12 +151,14 @@ impl Engine {
         source: &Source,
         changes: usize,
         problem: Option<&'static str>,
+        next: Option<i64>,
     ) -> SourceResult {
         self.record_run(&source.id, problem.unwrap_or_default());
         SourceResult {
             source: source.id.clone(),
             changes,
             error: problem.map(str::to_owned),
+            next,
         }
     }
 
@@ -167,14 +216,15 @@ impl Engine {
     pub(super) fn expire(&self) -> Result<()> {
         let retention = self.config.retention_days.wrapping_mul(24 * 60 * 60);
         let cutoff = (self.now)().wrapping_sub(retention);
+        let through = self.store.number(
+            "SELECT COALESCE(MAX(seq),0) FROM changes WHERE observed<?",
+            [cutoff],
+        )?;
+        // Reading would otherwise wait for whoever writes at the moment.
+        if through == 0 {
+            return Ok(());
+        }
         self.store.transaction(|| {
-            let through = self.store.number(
-                "SELECT COALESCE(MAX(seq),0) FROM changes WHERE observed<?",
-                [cutoff],
-            )?;
-            if through == 0 {
-                return Ok(());
-            }
             self.store
                 .execute("DELETE FROM changes WHERE seq<=?", [through])?;
             self.store.execute(

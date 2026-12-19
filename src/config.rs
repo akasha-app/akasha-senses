@@ -39,6 +39,8 @@ pub struct Source {
     pub backfill: bool,
     /// The program a task source asks; unset, it is looked up by name.
     pub command: Option<String>,
+    /// Whether a signal for this source should be handled at once.
+    pub urgent: bool,
 }
 
 /// An absent list is kept apart from an empty one, because the fingerprint
@@ -153,6 +155,7 @@ fn parse_exclude(value: &RawValue, exclude: &mut Exclude) -> Result<()> {
 fn parse_source(value: &RawValue) -> Result<Source> {
     let (mut id, mut kind, mut root) = (String::new(), String::new(), String::new());
     let (mut entries, mut backfill, mut command) = (None, None, None);
+    let mut urgent = false;
     for (key, value) in json::members(value.get())? {
         match key.as_str() {
             "id" => json::assign_text(value, &mut id)?,
@@ -160,6 +163,7 @@ fn parse_source(value: &RawValue) -> Result<Source> {
             "root" => json::assign_text(value, &mut root)?,
             "entries" => entries = texts(value)?,
             "backfill" => json::assign(value, &mut backfill)?,
+            "urgent" => json::assign(value, &mut urgent)?,
             "command" => json::assign(value, &mut command)?,
             _ => return Err(UNKNOWN_KEY),
         }
@@ -214,6 +218,7 @@ fn parse_source(value: &RawValue) -> Result<Source> {
         entries,
         backfill: backfill.unwrap_or(false),
         command,
+        urgent,
     })
 }
 
@@ -267,6 +272,7 @@ mod tests {
                     entries: vec![EntryType::Message],
                     backfill: false,
                     command: None,
+                    urgent: false,
                 }],
                 exclude: Exclude::default(),
                 retention_days: 14,
@@ -328,6 +334,7 @@ mod tests {
             only(r#"{"id":"a","kind":"markdown","root":"/a","entries":[]}"#),
             only(r#"{"id":"a","kind":"markdown","root":"/a","window":true}"#),
             only(r#"{"id":"a","kind":"markdown","root":"/a","backfill":1}"#),
+            only(r#"{"id":"a","kind":"markdown","root":"/a","urgent":"yes"}"#),
             with(r#","exclude":{"paths":["x"]}"#),
             with(r#","exclude":{"text":[""]}"#),
             with(r#","exclude":{"names":[]}"#),
@@ -359,6 +366,7 @@ mod tests {
             entries: Vec::new(),
             backfill: true,
             command: None,
+            urgent: true,
         };
         assert_eq!(
             source.scope().unwrap(),

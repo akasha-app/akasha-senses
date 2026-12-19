@@ -49,6 +49,7 @@ and the same packaging path used by a release. Use `just fmt` to format.
 | `src/data_root.rs`            | Where data is kept and private directories                        |
 | `src/config.rs`               | The configuration format                                          |
 | `src/feed/`                   | Change detection per source kind, recording, reading and acks     |
+| `src/watch/`                  | Staying up: file notices, when to read a source and signals       |
 | `src/sessions.rs`             | Native Claude Code and Codex log decoding                         |
 | `src/textdiff.rs`             | Line diffs for notes                                              |
 | `src/store.rs`                | SQLite access and the store schema                                |

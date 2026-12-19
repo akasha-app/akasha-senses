@@ -4,11 +4,15 @@ use super::{COMMAND_FAILED, COMMAND_MISSING, MAX_SOURCE_BYTES};
 use crate::config::Source;
 use crate::error::Result;
 use crate::store::RawText;
+use crate::time;
 use rusqlite::params;
+use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
-use std::io::{ErrorKind, Read};
+use std::io::{self, ErrorKind, Read};
+use std::mem;
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -29,39 +33,88 @@ pub struct DueTask {
 }
 
 #[derive(Deserialize)]
-struct Answer {
+struct Told {
     due: Vec<DueTask>,
+    next: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct Answer {
+    pub due: Vec<DueTask>,
+    /// When the next task comes up, in milliseconds since the Unix epoch.
+    pub next: Option<i64>,
 }
 
 /// Asks Akasha Task what is due. It finds its tasks through the environment,
 /// which names the same data root for every component.
-pub(super) fn ask(source: &Source) -> Result<Vec<DueTask>, &'static str> {
+pub(super) fn ask(source: &Source) -> Result<Answer, &'static str> {
     let program = source.command.as_deref().unwrap_or("akasha-task");
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .arg("due")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| match error.kind() {
-            ErrorKind::NotFound => COMMAND_MISSING,
-            _ => COMMAND_FAILED,
-        })?;
+        .process_group(0);
+    let mut child = start(&mut command).map_err(|error| match error.kind() {
+        ErrorKind::NotFound => COMMAND_MISSING,
+        _ => COMMAND_FAILED,
+    })?;
     let output = read_within(&mut child, PATIENCE);
-    if output.is_none() {
-        // Without this a command that hangs would be left behind each time.
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    let answer: Answer = output
+    let told: Told = output
         .and_then(|output| serde_json::from_slice(&output).ok())
         .ok_or(COMMAND_FAILED)?;
-    Ok(answer.due)
+    let next = told
+        .next
+        .map(|next| time::parse_utc(&next).ok_or(COMMAND_FAILED))
+        .transpose()?;
+    Ok(Answer {
+        due: told.due,
+        next,
+    })
 }
 
-/// Returns what the command printed, if it succeeded in time.
+/// The process groups of the commands being asked. A command can be a wrapper
+/// whose own children have to end with it.
+static ASKING: Mutex<Vec<Pid>> = Mutex::new(Vec::new());
+
+fn asking() -> MutexGuard<'static, Vec<Pid>> {
+    ASKING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn start(command: &mut Command) -> io::Result<Child> {
+    let mut asking = asking();
+    let child = command.spawn()?;
+    asking.push(Pid::from_child(&child));
+    Ok(child)
+}
+
+/// Ends every command being asked, for a program that is about to exit. No
+/// other is started afterwards.
+pub(crate) fn stop_asking() {
+    let asking = asking();
+    for &group in asking.iter() {
+        let _ = kill_process_group(group, Signal::KILL);
+    }
+    mem::forget(asking);
+}
+
+/// Returns what the command printed, if it succeeded in time, and ends one
+/// that did not.
 fn read_within(child: &mut Child, patience: Duration) -> Option<Vec<u8>> {
-    let deadline = Instant::now() + patience;
+    let output = read_until(child, Instant::now() + patience);
+    let mut asking = asking();
+    let group = Pid::from_child(child);
+    if let Some(at) = asking.iter().position(|&other| other == group) {
+        // Not waited for yet, so the identity still belongs to it.
+        asking.swap_remove(at);
+        let _ = kill_process_group(group, Signal::KILL);
+        let _ = child.wait();
+    }
+    output
+}
+
+fn read_until(child: &mut Child, deadline: Instant) -> Option<Vec<u8>> {
     let stdout = child.stdout.take()?;
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
@@ -71,11 +124,18 @@ fn read_within(child: &mut Child, patience: Duration) -> Option<Vec<u8>> {
             .read_to_end(&mut output);
         let _ = sender.send(read.map(|_| output));
     });
-    let output = receiver.recv_timeout(patience).ok()?.ok()?;
+    let output = receiver
+        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .ok()?
+        .ok()?;
     loop {
+        let mut asking = asking();
         if let Some(status) = child.try_wait().ok()? {
+            let group = Pid::from_child(child);
+            asking.retain(|&other| other != group);
             return status.success().then_some(output);
         }
+        drop(asking);
         if Instant::now() >= deadline {
             return None;
         }
@@ -121,25 +181,28 @@ impl Run<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustix::process::test_kill_process_group;
 
     fn run(script: &str, patience: Duration) -> (Option<Vec<u8>>, Child) {
-        let mut child = Command::new("/bin/sh")
+        let mut command = Command::new("/bin/sh");
+        command
             .args(["-c", script])
             .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
+            .process_group(0);
+        let mut child = start(&mut command).unwrap();
         (read_within(&mut child, patience), child)
     }
 
     #[test]
     fn a_command_that_does_not_end_is_given_up() {
-        for script in ["exec sleep 60", "exec >&-; exec sleep 60"] {
+        for script in ["sleep 60; true", "exec >&-; exec sleep 60"] {
             let started = Instant::now();
             let (output, mut child) = run(script, Duration::from_millis(50));
             assert_eq!(output, None, "{script}");
             assert!(started.elapsed() < Duration::from_secs(10));
-            child.kill().unwrap();
-            child.wait().unwrap();
+            assert!(!child.wait().unwrap().success());
+            let group = Pid::from_child(&child);
+            assert!(test_kill_process_group(group).is_err(), "{script}");
         }
         assert_eq!(run("printf a", PATIENCE).0, Some(b"a".to_vec()));
     }

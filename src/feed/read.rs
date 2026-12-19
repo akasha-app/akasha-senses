@@ -7,6 +7,7 @@ use crate::store::RawText;
 use crate::{json, paths, time};
 use rusqlite::params;
 use serde::Serialize;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Page {
@@ -63,20 +64,17 @@ impl Engine {
     /// Returns the unacknowledged changes of a consumer without consuming
     /// them; only `ack` moves its position.
     pub fn changes(&self, consumer: &str, limit: i64) -> Result<Page> {
-        // Expiry depends only on time, so a read without a sync applies it too.
-        self.expire()?;
-        let Position { acked, expired } = self.position(consumer)?;
-        if acked.is_none() {
-            // Registering on first read lets a later expiry be reported as
-            // missed even if the consumer never acknowledges anything.
-            self.store.execute(
-                "INSERT OR IGNORE INTO consumers(name,acked) VALUES(?,?)",
-                params![consumer, expired],
-            )?;
-        }
-        let limit =
-            usize::try_from(limit).map_err(|_| Error::Malformed("The limit is too large."))?;
-        let mut changes = self.visible_after(acked.unwrap_or(0).max(expired), limit)?;
+        let Position { acked, expired } = self.enter(consumer)?;
+        let limit = usize::try_from(limit)
+            .map_err(|_| Error::Malformed("The limit must not be negative."))?;
+        let mut changes = Vec::new();
+        // One more than asked for tells that others wait. Hidden ones do not
+        // count, so a run of them cannot block later ones.
+        let page = (limit as i64).saturating_add(1);
+        self.visit_after(acked.unwrap_or(0).max(expired), page, &mut |_, change| {
+            changes.extend(change);
+            changes.len() <= limit
+        })?;
         let more = changes.len() > limit;
         changes.truncate(limit);
         Ok(Page {
@@ -88,16 +86,51 @@ impl Engine {
         })
     }
 
-    /// Returns more than `limit` changes when that many are visible. Hidden
-    /// ones do not count, so a run of them cannot block later ones.
-    fn visible_after(&self, mut after: i64, limit: usize) -> Result<Vec<Change>> {
+    /// Names the sources with unacknowledged changes recorded after `after`,
+    /// and the last change looked at.
+    pub fn waiting(&self, consumer: &str, after: i64) -> Result<(BTreeSet<String>, i64)> {
+        const PAGE: i64 = 20;
+        let Position { acked, expired } = self.enter(consumer)?;
+        let mut last = acked.unwrap_or(0).max(expired).max(after);
+        let mut sources = BTreeSet::new();
+        self.visit_after(last, PAGE, &mut |seq, change| {
+            last = seq;
+            sources.extend(change.map(|change| change.source));
+            true
+        })?;
+        Ok((sources, last))
+    }
+
+    /// Returns where a consumer stands and registers a new one. Registering on
+    /// the first read lets a later expiry be reported as missed even if the
+    /// consumer never acknowledges anything.
+    fn enter(&self, consumer: &str) -> Result<Position> {
+        // Expiry depends only on time, so a read without a sync applies it too.
+        self.expire()?;
+        let position = self.position(consumer)?;
+        if position.acked.is_none() {
+            self.store.execute(
+                "INSERT OR IGNORE INTO consumers(name,acked) VALUES(?,?)",
+                params![consumer, position.expired],
+            )?;
+        }
+        Ok(position)
+    }
+
+    /// Visits each recorded change in order until `visit` returns false. One
+    /// that exclusions hide is visited without its content.
+    fn visit_after(
+        &self,
+        mut after: i64,
+        page: i64,
+        visit: &mut dyn FnMut(i64, Option<Change>) -> bool,
+    ) -> Result<()> {
         let exclude = &self.config.exclude;
         let (places, rules) = (Places::new(exclude), rules(exclude)?);
-        let mut visible = Vec::new();
-        while visible.len() <= limit {
+        loop {
             let rows = self.store.rows(
                 "SELECT seq,body,root,real,rules FROM changes WHERE seq>? ORDER BY seq LIMIT ?",
-                params![after, (limit as i64).saturating_add(1)],
+                params![after, page],
                 |row| {
                     let seq: i64 = row.get(0)?;
                     let body: String = row.get(1)?;
@@ -105,7 +138,7 @@ impl Engine {
                 },
             )?;
             if rows.is_empty() {
-                break;
+                return Ok(());
             }
             for (seq, body, root, real, recorded_rules) in rows {
                 after = seq;
@@ -118,10 +151,12 @@ impl Engine {
                     real,
                     rules: recorded_rules,
                 };
-                visible.extend(self.show(recorded, exclude, &places, &rules)?);
+                let change = self.show(recorded, exclude, &places, &rules)?;
+                if !visit(seq, change) {
+                    return Ok(());
+                }
             }
         }
-        Ok(visible)
     }
 
     pub fn ack(&self, consumer: &str, seq: i64) -> Result<i64> {

@@ -14,6 +14,7 @@ pub use change::*;
 pub use read::*;
 pub use sync::*;
 pub use tasks::DueTask;
+pub(crate) use tasks::stop_asking;
 
 use crate::config::Config;
 use crate::store::Store;

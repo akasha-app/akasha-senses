@@ -4,7 +4,8 @@ Akasha Senses tells an agent what changed in one person's sources since it last
 looked: new entries in Claude Code and Codex sessions, edited Markdown notes and
 tasks that became due in Akasha Task. Adapters for Slack, calendars, mail and
 GitHub are planned. The agent reads the changes, updates Akasha Cortex and
-acknowledges them. Senses runs as a Rust CLI with no server and no model.
+acknowledges them. Senses runs as a Rust CLI with no server and no model. One
+command can stay up and signal at once that changes wait.
 
 This is an experimental build. See the [concept](docs/concept.md) and the
 [agent protocol](docs/spec/changes.md).
@@ -66,6 +67,15 @@ The first run records the existing notes quietly. The second reports the edit: a
 diff, or the whole text if the note is new. See
 [configure sources](docs/spec/changes.md#configure-sources) for sessions, tasks
 and exclusions.
+
+To learn of changes at once, keep `akasha-senses watch --consumer NAME` running.
+It prints a line such as `{"signal":{"source":"studio","urgent":false}}` when a
+source has changes waiting for that consumer, and ends when its stdin closes.
+See
+[react at once](docs/spec/changes.md#react-at-once-with-akasha-senses-watch).
+
+When agents run unattended in a folder of their own, name it in `exclude.paths`.
+Otherwise their own sessions come back to them as news.
 
 ## Development
 
