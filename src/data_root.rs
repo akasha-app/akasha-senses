@@ -14,7 +14,9 @@ pub fn from_env() -> Result<PathBuf> {
             .filter(|home| !home.is_empty())
             .map(|home| paths::join(Path::new(&home), ".local/share/akasha")),
     }
-    .ok_or(Error::InvalidDataRoot)
+    .ok_or(Error::Configuration(
+        "AKASHA_DATA must be an absolute path, or unset with a home directory.",
+    ))
 }
 
 /// Creates the directory if needed and refuses one that others may enter or

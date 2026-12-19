@@ -18,7 +18,8 @@ pub fn install(dir: &Path) -> Result<Vec<PathBuf>> {
         match fs::read(&target) {
             Ok(existing) if existing == content.as_bytes() => continue,
             Err(error) if error.kind() == ErrorKind::NotFound => {}
-            _ => return Err(Error::SkillConflict),
+            Ok(_) => return Err(Error::SkillConflict),
+            Err(error) => return Err(error.into()),
         }
         if let Some(parent) = target.parent() {
             DirBuilder::new()

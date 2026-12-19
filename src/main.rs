@@ -13,7 +13,8 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("{}", error.to_json());
+            // A caller that closed stdout learns of the failure from the status.
+            let _ = writeln!(std::io::stdout(), "{}", error.to_json());
             ExitCode::FAILURE
         }
     }

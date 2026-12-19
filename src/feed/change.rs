@@ -39,7 +39,8 @@ pub struct Change {
 /// delivery keeps it, while a later change of the same note is distinct.
 pub(super) fn new_id() -> Result<String> {
     let mut id = [0; 8];
-    getrandom::fill(&mut id).map_err(|_| Error::Failed)?;
+    getrandom::fill(&mut id)
+        .map_err(|_| Error::Storage("No identity for a change could be made."))?;
     Ok(hex(&id))
 }
 
