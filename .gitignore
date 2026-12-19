@@ -2,6 +2,7 @@
 /dist/
 /.envrc
 /.direnv/
+/.experiment/
 /result
 /result-*
 /.claude/worktrees/
