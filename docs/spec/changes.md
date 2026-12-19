@@ -54,7 +54,8 @@ private. An empty or relative setting fails.
       "root": "/home/me/.codex/sessions",
       "entries": ["message", "tool_call"]
     },
-    { "id": "studio", "kind": "markdown", "root": "/home/me/studio-notes" }
+    { "id": "studio", "kind": "markdown", "root": "/home/me/studio-notes" },
+    { "id": "tasks", "kind": "task" }
   ],
   "exclude": {
     "paths": ["/home/me/studio-notes/private"],
@@ -75,15 +76,21 @@ does not start with `-` and is unique. Consumers are named the same way.
 | `claude`   | Claude Code session logs below `root` | `entries` |
 | `codex`    | Codex session logs below `root`       | `entries` |
 | `markdown` | `.md` files below `root`              |           |
+| `task`     | What is due in Akasha Task            | `command` |
 
 Slack, calendar, mail and GitHub adapters are part of the design and not yet
 implemented.
 
+A `task` source has no `root`. It runs `akasha-task`, which reads the tasks of
+the same `AKASHA_DATA`. `command` names the program by an absolute path, for a
+caller whose `PATH` does not lead to it.
+
 `root` is absolute. `entries` selects `message` (default), `tool_call` and
 `tool_result`. Reasoning and host instructions are never reported.
-`backfill: true` on any source reports what already exists on its first run.
-Otherwise the first run records the current state quietly. A changed `kind` or
-`root` starts the source over the same way.
+`backfill: true` on any other source than `task` reports what already exists on
+its first run. Otherwise the first run records the current state quietly. Tasks
+that are due already are always reported. A changed `kind` or `root` starts the
+source over the same way.
 
 `retention_days` (default 14) bounds how long an unacknowledged change is kept.
 `max_text_bytes` (default 65536) bounds the text of one entry, note or diff in a
@@ -97,7 +104,8 @@ Exclusions apply before a change is stored or returned.
 - `paths` skips notes below a path and session entries recorded with a working
   directory below it.
 - `text` drops a session entry that contains the text. A note that contains it
-  is not reported and its content is not kept.
+  is not reported and its content is not kept. A due task whose title contains
+  it is not reported.
 - `tools` drops calls to the tool and their results.
 
 A change not yet acknowledged is checked again against the exclusions in force
@@ -167,7 +175,7 @@ Every change has `seq`, `id`, `source`, `kind`, `entity`, `change` and
 `observed_at`. `seq` increases with every recorded change. `id` identifies one
 recorded change. It stays the same when the change is returned again and is
 never reused, so it can serve as an idempotent key. `entity` is a path relative
-to the source `root`. `change` is one of:
+to the source `root`, or the number of a task. `change` is one of:
 
 - `appended`: `entries` holds new session entries in order. Each has `role`
   (`user`, `assistant` or `tool`, as the session recorded it), `type`, `text`
@@ -177,9 +185,40 @@ to the source `root`. `change` is one of:
 - `updated`: `diff` holds the differing lines of a note as unified diff hunks.
   When the earlier version was excluded, `text` holds the current note instead.
 - `deleted`: a note disappeared.
+- `due`: a task came up. `due` holds what Akasha Task said about it.
 
 `location` is the working directory a session recorded. `truncated` marks
 shortened text.
+
+## Due tasks
+
+```json
+{
+  "seq": 9,
+  "id": "0b7be1c25a9d4f13",
+  "source": "tasks",
+  "kind": "task",
+  "entity": "12",
+  "change": "due",
+  "observed_at": "2026-12-21T00:30:02Z",
+  "due": {
+    "id": "12.4",
+    "task": 12,
+    "ref": "12@6",
+    "title": "Confirm the gallery pickup",
+    "reason": "hold_expired",
+    "since": "2026-12-21T00:30:00Z"
+  }
+}
+```
+
+The fields of `due` are those of Akasha Task. `due.id` names the occasion. Each
+occasion is reported once, however long the task stays due, and a task that
+comes up another time is reported again. Adding, editing or finishing a task is
+not reported.
+
+The change says how the task was when Senses asked. Akasha Task says how it is
+now.
 
 ## Acknowledge with akasha-senses ack
 
@@ -205,10 +244,12 @@ also has `error`. `akasha-senses status` reads nothing. It reports each source's
 `kind`, `last_run` and last `error`, and each consumer's `acked` sequence and
 `waiting` count.
 
-| Source error | Meaning                                        |
-| ------------ | ---------------------------------------------- |
-| `unreadable` | A file or directory could not be read.         |
-| `too_large`  | A note or line exceeds 16 MiB and was skipped. |
+| Source error      | Meaning                                              |
+| ----------------- | ---------------------------------------------------- |
+| `unreadable`      | A file or directory could not be read.               |
+| `too_large`       | A note or line exceeds 16 MiB and was skipped.       |
+| `command_missing` | The program of a `task` source was not found.        |
+| `command_failed`  | It failed, did not end or gave an unexpected answer. |
 
 ## Install resources
 

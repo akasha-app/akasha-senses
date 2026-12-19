@@ -11,6 +11,7 @@ pub enum Kind {
     Claude,
     Codex,
     Markdown,
+    Task,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +37,8 @@ pub struct Source {
     pub root: String,
     pub entries: Vec<EntryType>,
     pub backfill: bool,
+    /// The program a task source asks; unset, it is looked up by name.
+    pub command: Option<String>,
 }
 
 /// An absent list is kept apart from an empty one, because the fingerprint
@@ -58,7 +61,8 @@ impl Config {
 
 impl Source {
     /// Identifies what a source reads; a different scope starts the source
-    /// over.
+    /// over. The command of a task source is no part of it, because a program
+    /// installed elsewhere still answers for the same tasks.
     pub fn scope(&self) -> Result<String> {
         json::to_string(&(self.kind, &self.root))
     }
@@ -148,8 +152,7 @@ fn parse_exclude(value: &RawValue, exclude: &mut Exclude) -> Result<()> {
 
 fn parse_source(value: &RawValue) -> Result<Source> {
     let (mut id, mut kind, mut root) = (String::new(), String::new(), String::new());
-    let mut entries = None;
-    let mut backfill = false;
+    let (mut entries, mut backfill, mut command) = (None, None, None);
     for (key, value) in json::members(value.get())? {
         match key.as_str() {
             "id" => json::assign_text(value, &mut id)?,
@@ -157,6 +160,7 @@ fn parse_source(value: &RawValue) -> Result<Source> {
             "root" => json::assign_text(value, &mut root)?,
             "entries" => entries = texts(value)?,
             "backfill" => json::assign(value, &mut backfill)?,
+            "command" => json::assign(value, &mut command)?,
             _ => return Err(UNKNOWN_KEY),
         }
     }
@@ -168,11 +172,12 @@ fn parse_source(value: &RawValue) -> Result<Source> {
         "claude" => Kind::Claude,
         "codex" => Kind::Codex,
         "markdown" => Kind::Markdown,
+        "task" => Kind::Task,
         _ => return Err(Error::Configuration("A source has an unknown `kind`.")),
     };
     let entries = match (kind, entries) {
-        (Kind::Markdown, None) => Vec::new(),
-        (Kind::Markdown, Some(_)) => {
+        (Kind::Markdown | Kind::Task, None) => Vec::new(),
+        (Kind::Markdown | Kind::Task, Some(_)) => {
             return Err(Error::Configuration("Only sessions have `entries`."));
         }
         (_, None) => vec![EntryType::Message],
@@ -186,12 +191,29 @@ fn parse_source(value: &RawValue) -> Result<Source> {
             })
             .collect::<Result<_>>()?,
     };
+    let root = if kind == Kind::Task {
+        require(
+            root.is_empty() && backfill.is_none(),
+            "A task source has neither `root` nor `backfill`.",
+        )?;
+        root
+    } else {
+        require(command.is_none(), "Only a task source has a `command`.")?;
+        absolute(&root)?
+    };
+    require(
+        command
+            .iter()
+            .all(|command: &String| command.starts_with('/')),
+        "A `command` must be an absolute path.",
+    )?;
     Ok(Source {
         id,
         kind,
-        root: absolute(&root)?,
+        root,
         entries,
-        backfill,
+        backfill: backfill.unwrap_or(false),
+        command,
     })
 }
 
@@ -244,6 +266,7 @@ mod tests {
                     root: "/logs".into(),
                     entries: vec![EntryType::Message],
                     backfill: false,
+                    command: None,
                 }],
                 exclude: Exclude::default(),
                 retention_days: 14,
@@ -261,6 +284,12 @@ mod tests {
         .unwrap();
         assert_eq!(config.sources[0].entries, [EntryType::Message]);
         assert_eq!(config.retention_days, 14);
+    }
+
+    #[test]
+    fn a_task_source_needs_no_more_than_its_kind() {
+        let config = parse(r#"{"version":1,"sources":[{"id":"tasks","kind":"task"}]}"#).unwrap();
+        assert_eq!(config.sources[0].command, None);
     }
 
     #[test]
@@ -289,6 +318,11 @@ mod tests {
             only(r#"{"id":"","kind":"markdown","root":"/a"}"#),
             only(r#"{"id":"a","kind":"slack","root":"/a"}"#),
             only(r#"{"id":"a","kind":"command"}"#),
+            only(r#"{"id":"a","kind":"markdown","root":"/a","command":"/bin/a"}"#),
+            only(r#"{"id":"a","kind":"task","root":"/a"}"#),
+            only(r#"{"id":"a","kind":"task","command":"akasha-task"}"#),
+            only(r#"{"id":"a","kind":"task","entries":["message"]}"#),
+            only(r#"{"id":"a","kind":"task","backfill":true}"#),
             only(r#"{"id":"a","kind":"codex","root":"/a","entries":["thinking"]}"#),
             only(r#"{"id":"a","kind":"markdown","root":"/a","entries":["message"]}"#),
             only(r#"{"id":"a","kind":"markdown","root":"/a","entries":[]}"#),
@@ -324,6 +358,7 @@ mod tests {
             root: "/R&D <1>".into(),
             entries: Vec::new(),
             backfill: true,
+            command: None,
         };
         assert_eq!(
             source.scope().unwrap(),

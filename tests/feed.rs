@@ -5,4 +5,5 @@ mod feed {
     mod fixture;
     mod notes;
     mod sessions;
+    mod tasks;
 }

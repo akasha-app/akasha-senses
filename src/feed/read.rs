@@ -207,7 +207,11 @@ impl Engine {
             || (!change.location.is_empty() && places.cover_resolved(change.location.as_ref()))
             || (change.kind == Kind::Markdown && self.excludes_note(&recorded, exclude, places)?)
             || change.text.as_ref().is_some_and(|t| exclude.covers_text(t))
-            || exclude.covers_text(&change.diff);
+            || exclude.covers_text(&change.diff)
+            || change
+                .due
+                .as_ref()
+                .is_some_and(|due| exclude.covers_text(&due.title));
         if hidden {
             return Ok(None);
         }

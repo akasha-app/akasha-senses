@@ -1,5 +1,6 @@
 use super::change::{Change, ChangeKind, new_id};
 use super::exclusion::{Places, rules};
+use super::tasks::{self, DueTask};
 use super::{Engine, UNREADABLE};
 use crate::config::{Kind, Source};
 use crate::error::{Error, Result};
@@ -41,6 +42,7 @@ pub(super) struct Content {
     pub entries: Vec<Entry>,
     pub text: Option<String>,
     pub diff: String,
+    pub due: Option<DueTask>,
     pub truncated: bool,
 }
 
@@ -58,6 +60,16 @@ impl Engine {
     /// its previous state stays the baseline. Only a failure of the store ends
     /// the whole run, because no other source could be recorded either.
     fn sync_source(&self, source: &Source) -> Result<SourceResult> {
+        // Asked before the store is locked for writing, so that a slow command
+        // cannot keep an agent from acknowledging.
+        let due = match source.kind {
+            Kind::Task => tasks::ask(source),
+            _ => Ok(Vec::new()),
+        };
+        let due = match due {
+            Ok(due) => due,
+            Err(problem) => return Ok(self.finish(source, 0, Some(problem))),
+        };
         let observed = (self.now)();
         let result = self.store.transaction(|| {
             let mut run = Run {
@@ -75,6 +87,7 @@ impl Engine {
             match source.kind {
                 Kind::Claude | Kind::Codex => run.sessions()?,
                 Kind::Markdown => run.notes()?,
+                Kind::Task => run.tasks(due)?,
             }
             Ok((run.count, run.problem))
         });
@@ -83,12 +96,21 @@ impl Engine {
             Err(_) => (0, Some(UNREADABLE)),
             Ok(found) => found,
         };
+        Ok(self.finish(source, changes, problem))
+    }
+
+    fn finish(
+        &self,
+        source: &Source,
+        changes: usize,
+        problem: Option<&'static str>,
+    ) -> SourceResult {
         self.record_run(&source.id, problem.unwrap_or_default());
-        Ok(SourceResult {
+        SourceResult {
             source: source.id.clone(),
             changes,
             error: problem.map(str::to_owned),
-        })
+        }
     }
 
     fn start_over_if_changed(&self, source: &Source) -> Result<bool> {
@@ -183,6 +205,7 @@ impl Run<'_> {
             entries: content.entries,
             text: content.text,
             diff: content.diff,
+            due: content.due,
             truncated: content.truncated,
         };
         self.count += self.engine.store.execute(

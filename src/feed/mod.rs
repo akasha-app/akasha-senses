@@ -7,17 +7,21 @@ mod notes;
 mod read;
 mod streams;
 mod sync;
+mod tasks;
 mod walk;
 
 pub use change::*;
 pub use read::*;
 pub use sync::*;
+pub use tasks::DueTask;
 
 use crate::config::Config;
 use crate::store::Store;
 
 pub(super) const UNREADABLE: &str = "unreadable";
 pub(super) const TOO_LARGE: &str = "too_large";
+pub(super) const COMMAND_MISSING: &str = "command_missing";
+pub(super) const COMMAND_FAILED: &str = "command_failed";
 
 /// The largest note or session line that is read.
 pub(super) const MAX_SOURCE_BYTES: usize = 16 << 20;
