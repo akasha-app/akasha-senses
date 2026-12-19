@@ -61,14 +61,19 @@ fn succeed(output: Output) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-/// Failures are one JSON object with only a code on stderr and exit status 1.
+/// Failures are one JSON object on stdout, with a code to compare and a message
+/// for a person, and exit status 1.
 fn code(output: Output) -> String {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
-    assert_eq!(output.stdout, b"");
-    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
-    let code = error["error"].as_str().unwrap().to_owned();
-    assert_eq!(error, json!({ "error": code }));
-    code
+    assert_eq!(output.stderr, b"");
+    let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = &answer["error"];
+    assert_eq!(
+        answer,
+        json!({"error": {"code": error["code"], "message": error["message"]}})
+    );
+    assert!(!error["message"].as_str().unwrap().is_empty());
+    error["code"].as_str().unwrap().to_owned()
 }
 
 fn mode(path: &Path) -> u32 {
@@ -150,7 +155,7 @@ fn options_are_accepted_in_every_spelling() {
 }
 
 #[test]
-fn invalid_invocations_are_usage_errors() {
+fn invalid_invocations_are_malformed_requests() {
     let p = Person::with_notes_source();
     for args in [
         &[][..],
@@ -173,7 +178,7 @@ fn invalid_invocations_are_usage_errors() {
         &["install", "skills"],
         &["install", "hooks", "dir"],
     ] {
-        assert_eq!(p.fail(args), "usage", "{args:?}");
+        assert_eq!(p.fail(args), "malformed_request", "{args:?}");
     }
     assert_eq!(p.fail(&["ack", "--", "-1"]), "unknown_sequence");
 }
@@ -181,10 +186,13 @@ fn invalid_invocations_are_usage_errors() {
 #[test]
 fn a_missing_or_invalid_configuration_is_named() {
     let p = Person::new();
-    assert_eq!(p.fail(&["changes"]), "missing_config");
+    assert_eq!(p.fail(&["changes"]), "invalid_configuration");
     p.configure(r#"{"version":9}"#);
-    assert_eq!(p.fail(&["changes"]), "invalid_config");
-    assert_eq!(p.fail(&["changes", "--config", "notes"]), "invalid_config");
+    assert_eq!(p.fail(&["changes"]), "invalid_configuration");
+    assert_eq!(
+        p.fail(&["changes", "--config", "notes"]),
+        "invalid_configuration"
+    );
     assert!(!p.path("data/senses/senses.sqlite3").exists());
 }
 
@@ -193,14 +201,14 @@ fn the_data_root_must_be_absolute_and_defaults_below_the_home() {
     let p = Person::with_notes_source();
     for root in ["", "relative"] {
         let output = p.command(&["status"]).env("AKASHA_DATA", root).output();
-        assert_eq!(code(output.unwrap()), "invalid_data_root");
+        assert_eq!(code(output.unwrap()), "invalid_configuration");
     }
     let without_home = p
         .command(&["status"])
         .env_remove("AKASHA_DATA")
         .env_remove("HOME")
         .output();
-    assert_eq!(code(without_home.unwrap()), "invalid_data_root");
+    assert_eq!(code(without_home.unwrap()), "invalid_configuration");
 
     fs::create_dir_all(p.path("home/.local/share")).unwrap();
     fs::rename(p.path("data"), p.path("home/.local/share/akasha")).unwrap();
@@ -224,7 +232,7 @@ fn the_store_is_private() {
     fs::set_permissions(p.path("data/senses"), Permissions::from_mode(0o750)).unwrap();
     assert_eq!(
         p.fail(&["sync", "--config", "sources.json"]),
-        "store_unavailable"
+        "storage_error"
     );
 }
 
@@ -233,7 +241,7 @@ fn an_unusable_store_is_left_alone() {
     let p = Person::with_notes_source();
     let store = p.path("data/senses/senses.sqlite3");
     fs::write(&store, "not a database, but something to keep").unwrap();
-    assert_eq!(p.fail(&["sync"]), "store_unavailable");
+    assert_eq!(p.fail(&["sync"]), "storage_error");
     assert_eq!(
         fs::read(&store).unwrap(),
         b"not a database, but something to keep"
@@ -242,7 +250,7 @@ fn an_unusable_store_is_left_alone() {
     fs::remove_file(&store).unwrap();
     fs::write(p.path("elsewhere"), "").unwrap();
     std::os::unix::fs::symlink(p.path("elsewhere"), &store).unwrap();
-    assert_eq!(p.fail(&["sync"]), "store_unavailable");
+    assert_eq!(p.fail(&["sync"]), "storage_error");
 }
 
 #[test]
@@ -253,7 +261,7 @@ fn a_store_of_a_later_schema_is_refused() {
         .unwrap()
         .execute("UPDATE meta SET value='2' WHERE key='schema'", [])
         .unwrap();
-    assert_eq!(p.fail(&["sync"]), "store_unavailable");
+    assert_eq!(p.fail(&["sync"]), "storage_error");
 }
 
 #[test]
@@ -303,10 +311,42 @@ fn skills_are_installed_once_and_never_overwritten() {
 }
 
 #[test]
-fn unexpected_failures_do_not_describe_themselves() {
+fn a_directory_that_cannot_be_written_has_a_code_of_its_own() {
     let p = Person::new();
     fs::set_permissions(p.path("notes"), Permissions::from_mode(0o500)).unwrap();
-    assert_eq!(p.fail(&["install", "skills", "notes"]), "failed");
+    assert_eq!(p.fail(&["install", "skills", "notes"]), "io_error");
+}
+
+#[test]
+fn a_failure_never_repeats_what_it_was_given() {
+    let p = Person::new();
+    p.configure(r#"{"version":1,"CLIENT-PRIVATE":1}"#);
+    for args in [
+        &["changes"][..],
+        &["CLIENT-PRIVATE"],
+        &["changes", "--CLIENT-PRIVATE"],
+        &["ack", "CLIENT-PRIVATE"],
+        &["changes", "--config", "CLIENT-PRIVATE"],
+    ] {
+        let output = p.command(args).output().unwrap();
+        assert!(!String::from_utf8_lossy(&output.stdout).contains("PRIVATE"));
+        code(output);
+    }
+}
+
+#[test]
+fn a_store_that_fails_during_a_run_is_not_blamed_on_the_source() {
+    let p = Person::with_notes_source();
+    p.run(&["sync"]);
+    rusqlite::Connection::open(p.path("data/senses/senses.sqlite3"))
+        .unwrap()
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE INSERT ON changes BEGIN SELECT RAISE(ABORT,'full'); END",
+        )
+        .unwrap();
+    fs::write(p.path("notes/px17.md"), "Pickup on Thursday.\n").unwrap();
+    assert_eq!(p.fail(&["sync"]), "storage_error");
+    assert_eq!(p.fail(&["changes"]), "storage_error");
 }
 
 #[test]

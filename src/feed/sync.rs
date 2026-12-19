@@ -2,7 +2,7 @@ use super::change::{Change, ChangeKind, new_id};
 use super::exclusion::{Places, rules};
 use super::{Engine, UNREADABLE};
 use crate::config::{Kind, Source};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::sessions::Entry;
 use crate::store::RawText;
 use crate::{json, paths, time};
@@ -49,14 +49,15 @@ impl Engine {
         let _lock = self.store.lock_sync()?;
         self.forget_removed_sources()?;
         let results = self.config.sources.iter().map(|s| self.sync_source(s));
-        let results = results.collect();
+        let results = results.collect::<Result<_>>()?;
         self.expire()?;
         Ok(results)
     }
 
     /// An error aborts the run of a source: nothing it found is recorded and
-    /// its previous state stays the baseline.
-    fn sync_source(&self, source: &Source) -> SourceResult {
+    /// its previous state stays the baseline. Only a failure of the store ends
+    /// the whole run, because no other source could be recorded either.
+    fn sync_source(&self, source: &Source) -> Result<SourceResult> {
         let observed = (self.now)();
         let result = self.store.transaction(|| {
             let mut run = Run {
@@ -77,13 +78,17 @@ impl Engine {
             }
             Ok((run.count, run.problem))
         });
-        let (changes, problem) = result.unwrap_or((0, Some(UNREADABLE)));
+        let (changes, problem) = match result {
+            Err(error @ Error::Storage(_)) => return Err(error),
+            Err(_) => (0, Some(UNREADABLE)),
+            Ok(found) => found,
+        };
         self.record_run(&source.id, problem.unwrap_or_default());
-        SourceResult {
+        Ok(SourceResult {
             source: source.id.clone(),
             changes,
             error: problem.map(str::to_owned),
-        }
+        })
     }
 
     fn start_over_if_changed(&self, source: &Source) -> Result<bool> {

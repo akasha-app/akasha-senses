@@ -9,6 +9,7 @@ use crate::{json, paths, textdiff};
 use rusqlite::params;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 /// A note the quiet first run could not read has no hash, so the content it
@@ -25,7 +26,7 @@ impl Run<'_> {
     pub fn notes(&mut self) -> Result<()> {
         let (source, engine) = (self.source, self.engine);
         if !fs::metadata(source.root())?.is_dir() {
-            return Err(Error::Failed);
+            return Err(Error::Io(ErrorKind::NotADirectory));
         }
         let mut known: BTreeMap<_, _> = engine
             .store

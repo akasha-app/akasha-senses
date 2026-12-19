@@ -74,7 +74,8 @@ impl Engine {
                 params![consumer, expired],
             )?;
         }
-        let limit = usize::try_from(limit).map_err(|_| Error::Usage)?;
+        let limit =
+            usize::try_from(limit).map_err(|_| Error::Malformed("The limit is too large."))?;
         let mut changes = self.visible_after(acked.unwrap_or(0).max(expired), limit)?;
         let more = changes.len() > limit;
         changes.truncate(limit);

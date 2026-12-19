@@ -10,10 +10,15 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+const UNKNOWN_COMMAND: Error =
+    Error::Malformed("The command is one of changes, ack, sync, status and install skills.");
+const UNEXPECTED_ARGUMENT: Error = Error::Malformed("The command takes options only.");
+const INSTALL: Error = Error::Malformed("The form is `install skills DIR`.");
+
 /// Returns what the command prints.
 pub fn run(args: &[OsString]) -> Result<String> {
     let [command, args @ ..] = args else {
-        return Err(Error::Usage);
+        return Err(UNKNOWN_COMMAND);
     };
     match command.to_str() {
         Some("--version") if args.is_empty() => {
@@ -24,7 +29,7 @@ pub fn run(args: &[OsString]) -> Result<String> {
         Some("sync") => sync(args),
         Some("status") => status(args),
         Some("install") => install(args),
-        _ => Err(Error::Usage),
+        _ => Err(UNKNOWN_COMMAND),
     }
 }
 
@@ -42,8 +47,11 @@ fn changes(args: &[OsString]) -> Result<String> {
             ("no-sync", Flag::Switch(&mut no_sync)),
         ],
     )?;
-    if !operands.is_empty() || limit < 1 {
-        return Err(Error::Usage);
+    if !operands.is_empty() {
+        return Err(UNEXPECTED_ARGUMENT);
+    }
+    if limit < 1 {
+        return Err(Error::Malformed("The limit must be at least 1."));
     }
     let engine = open(&config)?;
     let results = if no_sync { Vec::new() } else { engine.sync()? };
@@ -74,7 +82,9 @@ fn ack(args: &[OsString]) -> Result<String> {
         ],
     )?;
     let [seq] = operands else {
-        return Err(Error::Usage);
+        return Err(Error::Malformed(
+            "One sequence is expected, after the options.",
+        ));
     };
     let seq = flags::integer(seq)?;
     let consumer = &consumer.to_string_lossy();
@@ -103,10 +113,10 @@ fn install(args: &[OsString]) -> Result<String> {
     }
 
     let [what, dir] = args else {
-        return Err(Error::Usage);
+        return Err(INSTALL);
     };
     if what != "skills" {
-        return Err(Error::Usage);
+        return Err(INSTALL);
     }
     let installed = skills::install(Path::new(dir))?
         .iter()
@@ -118,7 +128,10 @@ fn install(args: &[OsString]) -> Result<String> {
 fn only_config(args: &[OsString]) -> Result<OsString> {
     let mut config = OsString::new();
     let operands = flags::parse(args, &mut [("config", Flag::Text(&mut config))])?;
-    operands.is_empty().then_some(config).ok_or(Error::Usage)
+    operands
+        .is_empty()
+        .then_some(config)
+        .ok_or(UNEXPECTED_ARGUMENT)
 }
 
 fn open(config: &OsStr) -> Result<Engine> {
@@ -129,12 +142,12 @@ fn open(config: &OsStr) -> Result<Engine> {
         PathBuf::from(config)
     };
     let config = fs::read(config).map_err(|error| match error.kind() {
-        ErrorKind::NotFound => Error::MissingConfig,
-        _ => Error::InvalidConfig,
+        ErrorKind::NotFound => Error::Configuration("There is no source configuration."),
+        _ => Error::Configuration("The source configuration cannot be read."),
     })?;
     Ok(Engine {
         config: Config::parse(&config)?,
-        store: Store::open(&root).map_err(|_| Error::StoreUnavailable)?,
+        store: Store::open(&root)?,
         now: Box::new(time::now),
     })
 }

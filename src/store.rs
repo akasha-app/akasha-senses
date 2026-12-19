@@ -3,7 +3,7 @@ use crate::{data_root, paths};
 use rusqlite::types::{Assign, FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OpenFlags, Params, Row, ToSql, Transaction, TransactionBehavior};
 use std::fs::{self, File, OpenOptions, Permissions};
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT
 CREATE INDEX IF NOT EXISTS changes_observed ON changes(observed);
 CREATE TABLE IF NOT EXISTS consumers(name TEXT PRIMARY KEY,acked INTEGER NOT NULL);
 ";
+
+const UNWRITABLE: fn(io::Error) -> Error =
+    |_| Error::Storage("A file of the store cannot be written.");
 
 pub struct Store {
     connection: Connection,
@@ -43,28 +46,36 @@ impl FromSql for RawText {
     }
 }
 
+/// Creates the private directory of the store and returns where its database
+/// is kept, refusing anything else found in that place.
+fn prepare(root: &Path) -> io::Result<PathBuf> {
+    data_root::private_dir(&paths::join(root, "senses"))?;
+    let path = paths::resolve(root)?.join("senses/senses.sqlite3");
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if !metadata.is_file() => Err(ErrorKind::PermissionDenied.into()),
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(path),
+    }
+}
+
 impl Store {
     pub fn open(root: &Path) -> Result<Self> {
-        if !root.is_absolute() {
-            return Err(Error::StoreUnavailable);
-        }
-        data_root::private_dir(&paths::join(root, "senses"))?;
-        let path = paths::resolve(root)?.join("senses/senses.sqlite3");
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if !metadata.is_file() => return Err(Error::StoreUnavailable),
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
-        }
+        let path = prepare(root).map_err(|error| match error.kind() {
+            ErrorKind::PermissionDenied => Error::Storage(
+                "The `senses` directory and its database must be the person's own and private.",
+            ),
+            _ => Error::Storage("The `senses` directory cannot be used."),
+        })?;
         let connection = Connection::open_with_flags(
             &path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
         )?;
         connection.busy_timeout(Duration::from_secs(5))?;
-        fs::set_permissions(&path, Permissions::from_mode(0o600))?;
+        fs::set_permissions(&path, Permissions::from_mode(0o600)).map_err(UNWRITABLE)?;
         connection.execute_batch(SCHEMA)?;
         let store = Self { connection, path };
         if store.meta("schema")? != "1" {
-            return Err(Error::StoreUnavailable);
+            return Err(Error::Storage("Another version of Senses wrote the data."));
         }
         Ok(store)
     }
@@ -81,8 +92,9 @@ impl Store {
             .create(true)
             .truncate(false)
             .mode(0o600)
-            .open(path)?;
-        file.lock()?;
+            .open(path)
+            .map_err(UNWRITABLE)?;
+        file.lock().map_err(UNWRITABLE)?;
         Ok(file)
     }
 

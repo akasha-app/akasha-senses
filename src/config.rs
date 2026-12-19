@@ -49,7 +49,10 @@ pub struct Exclude {
 
 impl Config {
     pub fn parse(data: &[u8]) -> Result<Self> {
-        parse(data).map_err(|_| Error::InvalidConfig)
+        parse(data).map_err(|error| match error {
+            Error::Configuration(_) => error,
+            _ => Error::Configuration("The source configuration is not JSON of the expected form."),
+        })
     }
 }
 
@@ -83,6 +86,8 @@ impl Exclude {
     }
 }
 
+const UNKNOWN_KEY: Error = Error::Configuration("The source configuration has an unknown key.");
+
 fn parse(data: &[u8]) -> Result<Config> {
     let mut version = 0;
     let mut sources = None;
@@ -100,23 +105,32 @@ fn parse(data: &[u8]) -> Result<Config> {
             "exclude" => parse_exclude(value, &mut config.exclude)?,
             "retention_days" => json::assign(value, &mut config.retention_days)?,
             "max_text_bytes" => json::assign(value, &mut config.max_text_bytes)?,
-            _ => return Err(Error::InvalidConfig),
+            _ => return Err(UNKNOWN_KEY),
         }
     }
-    require(version == 1)?;
-    require(config.retention_days > 0 && config.max_text_bytes > 0)?;
+    require(version == 1, "The configuration `version` must be 1.")?;
+    require(
+        config.retention_days > 0 && config.max_text_bytes > 0,
+        "`retention_days` and `max_text_bytes` must be positive.",
+    )?;
     for path in config.exclude.paths.iter_mut().flatten() {
         *path = absolute(path)?;
     }
-    require(!config.exclude.text.iter().flatten().any(String::is_empty))?;
+    require(
+        !config.exclude.text.iter().flatten().any(String::is_empty),
+        "An excluded text must not be empty.",
+    )?;
     config.sources = sources
         .unwrap_or_default()
         .into_iter()
         .map(parse_source)
         .collect::<Result<_>>()?;
-    require(!config.sources.is_empty())?;
+    require(!config.sources.is_empty(), "No source is configured.")?;
     let mut seen = HashSet::new();
-    require(config.sources.iter().all(|source| seen.insert(&source.id)))?;
+    require(
+        config.sources.iter().all(|source| seen.insert(&source.id)),
+        "Two sources have the same `id`.",
+    )?;
     Ok(config)
 }
 
@@ -126,7 +140,7 @@ fn parse_exclude(value: &RawValue, exclude: &mut Exclude) -> Result<()> {
             "paths" => exclude.paths = texts(value)?,
             "text" => exclude.text = texts(value)?,
             "tools" => exclude.tools = texts(value)?,
-            _ => return Err(Error::InvalidConfig),
+            _ => return Err(UNKNOWN_KEY),
         }
     }
     Ok(())
@@ -143,19 +157,24 @@ fn parse_source(value: &RawValue) -> Result<Source> {
             "root" => json::assign_text(value, &mut root)?,
             "entries" => entries = texts(value)?,
             "backfill" => json::assign(value, &mut backfill)?,
-            _ => return Err(Error::InvalidConfig),
+            _ => return Err(UNKNOWN_KEY),
         }
     }
-    require(is_name(&id))?;
+    require(
+        is_name(&id),
+        "A source `id` is made of lowercase letters, digits and `-`.",
+    )?;
     let kind = match kind.as_str() {
         "claude" => Kind::Claude,
         "codex" => Kind::Codex,
         "markdown" => Kind::Markdown,
-        _ => return Err(Error::InvalidConfig),
+        _ => return Err(Error::Configuration("A source has an unknown `kind`.")),
     };
     let entries = match (kind, entries) {
         (Kind::Markdown, None) => Vec::new(),
-        (Kind::Markdown, Some(_)) => return Err(Error::InvalidConfig),
+        (Kind::Markdown, Some(_)) => {
+            return Err(Error::Configuration("Only sessions have `entries`."));
+        }
         (_, None) => vec![EntryType::Message],
         (_, Some(entries)) => entries
             .iter()
@@ -163,7 +182,7 @@ fn parse_source(value: &RawValue) -> Result<Source> {
                 "message" => Ok(EntryType::Message),
                 "tool_call" => Ok(EntryType::ToolCall),
                 "tool_result" => Ok(EntryType::ToolResult),
-                _ => Err(Error::InvalidConfig),
+                _ => Err(Error::Configuration("A source has an unknown entry type.")),
             })
             .collect::<Result<_>>()?,
     };
@@ -183,13 +202,15 @@ fn texts(value: &RawValue) -> Result<Option<Vec<String>>> {
 }
 
 fn absolute(path: &str) -> Result<String> {
-    require(path.starts_with('/'))?;
+    require(path.starts_with('/'), "Configured paths must be absolute.")?;
     let cleaned = paths::clean(Path::new(path));
     Ok(json::lossy(paths::bytes(&cleaned)).into_owned())
 }
 
-fn require(condition: bool) -> Result<()> {
-    condition.then_some(()).ok_or(Error::InvalidConfig)
+fn require(condition: bool, otherwise: &'static str) -> Result<()> {
+    condition
+        .then_some(())
+        .ok_or(Error::Configuration(otherwise))
 }
 
 /// Sources and consumers are named with lowercase letters, digits and `-`.
@@ -281,7 +302,8 @@ mod tests {
             with(r#","max_text_bytes":0"#),
             with("") + "}",
         ] {
-            assert_eq!(parse(&json), Err(Error::InvalidConfig), "{json}");
+            let error = parse(&json).expect_err(&json);
+            assert_eq!(error.code(), "invalid_configuration", "{json}");
         }
     }
 

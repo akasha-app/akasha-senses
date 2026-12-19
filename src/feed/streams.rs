@@ -11,7 +11,7 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, ErrorKind, Seek, SeekFrom};
 use std::path::Path;
 
 const MAX_CHUNK_ENTRIES: usize = 50;
@@ -49,7 +49,7 @@ impl Run<'_> {
     pub fn sessions(&mut self) -> Result<()> {
         let (source, store) = (self.source, &self.engine.store);
         if !fs::metadata(source.root())?.is_dir() {
-            return Err(Error::Failed);
+            return Err(Error::Io(ErrorKind::NotADirectory));
         }
         let known: BTreeMap<_, _> = store
             .rows(
