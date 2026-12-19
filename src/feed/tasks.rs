@@ -181,13 +181,13 @@ impl Run<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustix::process::test_kill_process_group;
 
     fn run(script: &str, patience: Duration) -> (Option<Vec<u8>>, Child) {
         let mut command = Command::new("/bin/sh");
         command
             .args(["-c", script])
             .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .process_group(0);
         let mut child = start(&mut command).unwrap();
         (read_within(&mut child, patience), child)
@@ -199,10 +199,12 @@ mod tests {
             let started = Instant::now();
             let (output, mut child) = run(script, Duration::from_millis(50));
             assert_eq!(output, None, "{script}");
-            assert!(started.elapsed() < Duration::from_secs(10));
             assert!(!child.wait().unwrap().success());
-            let group = Pid::from_child(&child);
-            assert!(test_kill_process_group(group).is_err(), "{script}");
+            // Closed once every process of the group has ended. Asking for the
+            // group itself would still find those nobody has waited for.
+            let mut stderr = child.stderr.take().unwrap();
+            stderr.read_to_end(&mut Vec::new()).unwrap();
+            assert!(started.elapsed() < Duration::from_secs(10), "{script}");
         }
         assert_eq!(run("printf a", PATIENCE).0, Some(b"a".to_vec()));
     }
