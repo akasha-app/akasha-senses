@@ -1,6 +1,15 @@
 {
   description = "Change feed of personal sources for agents using Akasha";
 
+  # CI pushes main's builds here. Nix asks before trusting a flake's
+  # substituter, so this offers the cache rather than imposing it.
+  nixConfig = {
+    extra-substituters = [ "https://akasha-senses.cachix.org" ];
+    extra-trusted-public-keys = [
+      "akasha-senses.cachix.org-1:Zo33xnKJ5lGFK7T1G0hn18CBRggnUpt2IlQBnG5qLNA="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
     rust-overlay = {
